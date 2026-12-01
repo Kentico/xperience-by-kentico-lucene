@@ -16,9 +16,13 @@ Management API to inspect the module metadata. Keep the module code name unchang
 
 To manage a search index in the Xperience administration, navigate to the Search application on the dashboard.
 
-![Administration dashboard highlight the Search application](/images/xperience-administration-dashboard.jpg)
+![Administration dashboard highlighting the Lucene Search application](/images/xperience-administration-dashboard.jpg)
 
 Create a new index or open an existing index by clicking its row or the pencil icon.
+
+![Lucene index listing](/images/xperience-administration-search-index-list.jpg)
+
+![Index Configuration tab](/images/xperience-administration-search-index-edit-form.jpg)
 
 The Configuration tab shows a compact, read-only hierarchy of all settings, channels,
 paths and selected content types. Use a section's Edit action to open its form in a side
@@ -48,6 +52,8 @@ remove paths and change their content types. Search the content type picker to a
 selected types remain visible without opening the picker. Cancel leaves the saved
 configuration unchanged.
 
+![Website channel editor with the content type picker open](/images/xperience-administration-search-index-edit-form-paths-edit.jpg)
+
 - Included Path - can be an exact relative path of a web page item, (ex: `/path/to/my/page`), or a wildcard path (ex: `/parent-path/%`)
   - To determine a web page path, select the web page in the website channel page tree, then view the "Current URL" in the Content tab of the web page. The path will be the relative path excluding the domain
 - Included ContentType items - these are the web page content types that can be selected for the path. Each content type in the multi-select enables modification to web pages of that type to trigger an event that your custom indexing strategy can process. If no option is selected, no web pages will trigger these events.
@@ -60,6 +66,8 @@ The Content step separates website page and reusable content configuration from 
 read-only path preview. Preview results identify their channel, path and language;
 sample pages are not submitted as configuration.
 
+![Create index wizard Content step with a website channel being added](/images/xperience-administration-search-index-create.jpg)
+
 ## Inspecting an index
 
 Opening an index shows the tabs Overview, Configuration and Search. Search and
@@ -68,6 +76,12 @@ in Overview's Index health panel.
 
 - Overview - configuration and operational status in a two-column layout: search availability, generations, document counts, last updated, last rebuild request, and diagnostics (items selected, skipped by the strategy, missing from the index, stored but not selected). Refresh reloads the current values.
 - Search - browse all documents in the published generation or use Add filter to narrow results. All active filters must match. Results appear in a compact, paginated listing. Select a result to open its stored fields and metadata in a side panel, including the score explanation for query matches.
+
+![Index Overview tab](/images/xperience-administration-search-index-overview.jpg)
+
+![Index Search tab](/images/xperience-administration-search-index-search.jpg)
+
+![Stored document details panel](/images/xperience-administration-search-index-search-document-details.jpg)
 
 Text filters analyze plain words; exact fields match the indexed value, including case.
 Boolean fields offer Any, Yes and No. Text and exact fields also accept `*` (any number

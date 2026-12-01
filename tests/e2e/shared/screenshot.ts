@@ -77,7 +77,9 @@ export async function capture(
 
     await fs.mkdir(screenshotsPath, { recursive: true });
     await page.screenshot({
-      path: path.join(screenshotsPath, `${name}.png`),
+      path: path.join(screenshotsPath, `${name}.jpg`),
+      type: "jpeg",
+      quality: 90,
       animations: "disabled",
       caret: "hide",
       fullPage,
