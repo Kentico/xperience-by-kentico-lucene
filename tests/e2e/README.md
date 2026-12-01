@@ -23,7 +23,7 @@ Before a commit, run `npm run typecheck`, `npm run lint`, and `npm run format:ch
 
 ## Screenshots
 
-`npm run screenshots` captures the Lucene index listing and DancingGoat search results into `images/screenshots/`. Captures use a fixed viewport, light theme, and reduced motion. Review any generated images before committing or changing README links; this tool does not generate screenshots during CI.
+`npm run screenshots` captures the dashboard, Lucene admin pages (listing, Overview, Configuration and channel editor, Search with and without a filter, create wizard Identity/Content/Review) and DancingGoat search results as JPEGs directly into `images/`, overwriting the committed files. Wizard captures stop before Create index, so no index is created. Captures use a fixed viewport, light theme, and reduced motion. Review any generated images before committing or changing README links; this tool does not generate screenshots during CI.
 
 ## CI
 
@@ -37,3 +37,11 @@ The `build_and_test` CI job runs static checks and the Release build/tests for e
 | `ADMIN_BASE_URL`            | `<base URL>/admin`                                                          |
 | `E2E_WEB_SERVER_COMMAND`    | `dotnet run --project examples/DancingGoat`                                 |
 | `E2E_WEB_SERVER_TIMEOUT_MS` | `180000`                                                                    |
+
+Admin specs cover display-name navigation, immutable code names, grouped Configuration
+editors, typed Search filters (wildcards, Boolean values and AND matching), advanced
+queries, paged results and stored-record details. Overview coverage includes rebuild
+confirmation, health tooltips, independently paged diagnostics and expired-run/retry
+states. Wizard coverage checks preview draft preservation and complete Review values.
+Content type selection is checked with 50+ available types. Wizard specs stop before
+creating an index.
