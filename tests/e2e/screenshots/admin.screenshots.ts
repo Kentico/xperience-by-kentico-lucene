@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { CreateWizard } from "../admin/createWizard";
 import { LuceneIndexesPage } from "../admin/luceneIndexesPage";
 import { adminBaseUrl } from "../shared/config";
@@ -46,7 +46,7 @@ test("Lucene index configuration", async ({ page }) => {
   await indexes.goto();
   await indexes.openIndex();
   await expect(indexes.configuredChannel()).toBeVisible();
-  await capture(page, "xperience-administration-search-index-edit-form", {
+  await capture(page, "xperience-administration-search-index-configuration", {
     fullHeight: 1600,
   });
 });
@@ -60,7 +60,7 @@ test("Lucene index channel editor", async ({ page }) => {
   await expect(indexes.panelPaths().first()).toBeVisible();
   await capture(
     page,
-    "xperience-administration-search-index-edit-form-channel-configuration-edit",
+    "xperience-administration-search-index-configuration-channel-edit",
   );
 });
 
@@ -78,7 +78,7 @@ test("Lucene index path content types", async ({ page }) => {
   await expect(indexes.contentTypeOptions().first()).toBeVisible();
   await capture(
     page,
-    "xperience-administration-search-index-edit-form-paths-edit",
+    "xperience-administration-search-index-configuration-content-types",
   );
 });
 
@@ -101,10 +101,48 @@ test("Lucene index search", async ({ page }) => {
   );
 });
 
-test("Lucene index create wizard", async ({ page }) => {
+test("Lucene index search with a filter", async ({ page }) => {
+  const indexes = new LuceneIndexesPage(page);
+
+  await indexes.goto();
+  await indexes.openInspector("Search");
+  const rows = page.getByTestId("search-results").getByTestId("table-row");
+  await expect(rows.first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Add filter", exact: true }).click();
+  const filter = page.getByTestId("search-filter").last();
+  await filter.locator("input").first().click();
+  await page
+    .getByTestId("menu-item")
+    .filter({ has: page.getByText("Title", { exact: true }) })
+    .click();
+  await expect(page.getByTestId("menu-item")).toHaveCount(0);
+  await filter.locator("input").nth(1).fill("coff*");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByTestId("inspector-loading")).toHaveCount(0);
+  await expect(page.getByTestId("search-total")).toContainText("matching");
+  await expect(rows.first()).toContainText(/coff/i);
+  await capture(page, "xperience-administration-search-index-search-filtered");
+});
+
+// The wizard captures stop before Create, so no index is created.
+async function fillIdentity(page: Page, wizard: CreateWizard): Promise<void> {
+  await wizard.indexes.openWizard();
+  await page.getByLabel("Display name").fill("Articles");
+  await page.getByLabel("Code name").fill("Articles");
+}
+
+test("Lucene index create wizard identity", async ({ page }) => {
   const wizard = new CreateWizard(page);
 
-  // The wizard is left before its final step, so no index is created.
+  await fillIdentity(page, wizard);
+  await expect(page.getByLabel("Code name")).toHaveValue("Articles");
+  await capture(page, "xperience-administration-search-index-create-identity");
+});
+
+test("Lucene index create wizard content", async ({ page }) => {
+  const wizard = new CreateWizard(page);
+
   await wizard.start("Articles");
   await wizard.openNewChannel();
   await wizard.pathInput().fill("/Articles/%");
@@ -113,5 +151,20 @@ test("Lucene index create wizard", async ({ page }) => {
     "Article page",
   );
   await expect(wizard.pathInput()).toHaveValue("/Articles/%");
-  await capture(page, "xperience-administration-search-index-create");
+  await capture(page, "xperience-administration-search-index-create-content");
+});
+
+test("Lucene index create wizard review", async ({ page }) => {
+  const wizard = new CreateWizard(page);
+
+  await fillIdentity(page, wizard);
+  await wizard.next();
+  await expect(wizard.content()).toBeVisible();
+  await wizard.addChannel("/Articles/%", ["Article page"]);
+  await wizard.selectReusable(["Cafe"]);
+  await wizard.toReview();
+  await expect(wizard.review()).toContainText("/Articles/%");
+  await capture(page, "xperience-administration-search-index-create-review", {
+    fullHeight: 1600,
+  });
 });

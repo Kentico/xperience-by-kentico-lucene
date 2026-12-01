@@ -2,10 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 
-export const screenshotsPath = path.resolve(
-  __dirname,
-  "../../../images/screenshots",
-);
+// Captures overwrite the committed images, so review the diff before committing.
+export const screenshotsPath = path.resolve(__dirname, "../../../images");
 
 export interface CaptureOptions {
   fullHeight?: number;

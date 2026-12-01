@@ -23,7 +23,7 @@ Before a commit, run `npm run typecheck`, `npm run lint`, and `npm run format:ch
 
 ## Screenshots
 
-`npm run screenshots` captures the dashboard, Lucene admin pages (listing, Overview, Configuration, channel editor, Search, create wizard) and DancingGoat search results as JPEGs into `images/screenshots/`, named like the files in `images/`. Copy reviewed captures over them and delete the folder; it is not committed. The create wizard capture stops before creating an index. Captures use a fixed viewport, light theme, and reduced motion. Review any generated images before committing or changing README links; this tool does not generate screenshots during CI.
+`npm run screenshots` captures the dashboard, Lucene admin pages (listing, Overview, Configuration and channel editor, Search with and without a filter, create wizard Identity/Content/Review) and DancingGoat search results as JPEGs directly into `images/`, overwriting the committed files. Wizard captures stop before Create index, so no index is created. Captures use a fixed viewport, light theme, and reduced motion. Review any generated images before committing or changing README links; this tool does not generate screenshots during CI.
 
 ## CI
 

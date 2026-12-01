@@ -22,7 +22,7 @@ Create a new index or open an existing index by clicking its row or the pencil i
 
 ![Lucene index listing](/images/xperience-administration-search-index-list.jpg)
 
-![Index Configuration tab](/images/xperience-administration-search-index-edit-form.jpg)
+![Index Configuration tab](/images/xperience-administration-search-index-configuration.jpg)
 
 The Configuration tab shows a compact, read-only hierarchy of all settings, channels,
 paths and selected content types. Use a section's Edit action to open its form in a side
@@ -52,7 +52,9 @@ remove paths and change their content types. Search the content type picker to a
 selected types remain visible without opening the picker. Cancel leaves the saved
 configuration unchanged.
 
-![Website channel editor with the content type picker open](/images/xperience-administration-search-index-edit-form-paths-edit.jpg)
+![Website channel editor](/images/xperience-administration-search-index-configuration-channel-edit.jpg)
+
+![Website channel editor with the content type picker open](/images/xperience-administration-search-index-configuration-content-types.jpg)
 
 - Included Path - can be an exact relative path of a web page item, (ex: `/path/to/my/page`), or a wildcard path (ex: `/parent-path/%`)
   - To determine a web page path, select the web page in the website channel page tree, then view the "Current URL" in the Content tab of the web page. The path will be the relative path excluding the domain
@@ -66,7 +68,11 @@ The Content step separates website page and reusable content configuration from 
 read-only path preview. Preview results identify their channel, path and language;
 sample pages are not submitted as configuration.
 
-![Create index wizard Content step with a website channel being added](/images/xperience-administration-search-index-create.jpg)
+![Create index wizard Identity step](/images/xperience-administration-search-index-create-identity.jpg)
+
+![Create index wizard Content step with a website channel being added](/images/xperience-administration-search-index-create-content.jpg)
+
+![Create index wizard Review step](/images/xperience-administration-search-index-create-review.jpg)
 
 ## Inspecting an index
 
@@ -80,6 +86,8 @@ in Overview's Index health panel.
 ![Index Overview tab](/images/xperience-administration-search-index-overview.jpg)
 
 ![Index Search tab](/images/xperience-administration-search-index-search.jpg)
+
+![Index Search tab with a Title filter](/images/xperience-administration-search-index-search-filtered.jpg)
 
 ![Stored document details panel](/images/xperience-administration-search-index-search-document-details.jpg)
 
