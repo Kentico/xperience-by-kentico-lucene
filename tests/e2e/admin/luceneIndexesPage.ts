@@ -7,7 +7,10 @@ export class LuceneIndexesPage {
   constructor(private readonly page: Page) {}
 
   private get indexRow(): Locator {
-    return this.page.getByRole("row").filter({ hasText: luceneIndexName });
+    // Match the name cell exactly: other indexes can use the DancingGoatGlobalSearch strategy
+    return this.page.getByRole("row").filter({
+      has: this.page.getByRole("cell", { name: luceneIndexName, exact: true }),
+    });
   }
 
   async goto(): Promise<void> {
@@ -141,10 +144,5 @@ export class LuceneIndexesPage {
       await this.saveChannelConfiguration();
       await this.saveIndexConfiguration();
     }
-  }
-
-  async rebuildIndex(): Promise<void> {
-    await this.indexRow.getByTestId("button-Rebuild").click();
-    await expect(this.page.getByText(/Indexing in progress\./)).toBeVisible();
   }
 }

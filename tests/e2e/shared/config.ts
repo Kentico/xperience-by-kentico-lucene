@@ -26,6 +26,22 @@ export const appBaseUrl = (
   process.env.DANCING_GOAT_BASE_URL ?? launchProfileUrl()
 ).replace(/\/$/, "");
 
+// The search index's Rebuild Hook. The DancingGoatGlobal index in the CI repository stores the same value
+// that DancingGoat's appsettings.Development.json and appsettings.CI.json keep for these tests.
+function appSettingsRebuildHook(): string {
+  const appSettings = JSON.parse(
+    fs.readFileSync(
+      path.join(dancingGoatPath, "appsettings.Development.json"),
+      "utf8",
+    ),
+  ) as { DancingGoatSearch?: { RebuildHook?: string } };
+
+  return appSettings.DancingGoatSearch?.RebuildHook ?? "";
+}
+
+export const searchRebuildHook =
+  process.env.LUCENE_REBUILD_HOOK ?? appSettingsRebuildHook();
+
 export const adminBaseUrl = process.env.ADMIN_BASE_URL ?? `${appBaseUrl}/admin`;
 
 // The repository's "administrator" account: its password hash is committed in the CI repository

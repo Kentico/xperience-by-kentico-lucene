@@ -106,6 +106,8 @@ app.UseStatusCodePagesWithReExecute("/error/{0}");
 
 app.Kentico().MapRoutes();
 
+app.MapDancingGoatSearchRebuildHook();
+
 app.MapControllerRoute(
    name: "error",
    pattern: "error/{code}",

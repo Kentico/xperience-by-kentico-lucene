@@ -37,3 +37,6 @@ The `build_and_test` CI job runs static checks and the Release build/tests for e
 | `ADMIN_BASE_URL`            | `<base URL>/admin`                                                          |
 | `E2E_WEB_SERVER_COMMAND`    | `dotnet run --project examples/DancingGoat`                                 |
 | `E2E_WEB_SERVER_TIMEOUT_MS` | `180000`                                                                    |
+| `LUCENE_REBUILD_HOOK`       | `DancingGoatSearch:RebuildHook` from DancingGoat `appsettings.Development.json` |
+
+The rebuild hook must match the Rebuild Hook of the `DancingGoatGlobal` index stored in the CI repository.
