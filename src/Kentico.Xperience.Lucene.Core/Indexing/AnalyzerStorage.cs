@@ -7,7 +7,7 @@ namespace Kentico.Xperience.Lucene.Core.Indexing;
 internal static class AnalyzerStorage
 {
     public static Dictionary<string, Type> Analyzers { get; private set; }
-    public static LuceneVersion AnalyzerLuceneVersion { get; private set; }
+    public static LuceneVersion AnalyzerLuceneVersion { get; private set; } = LuceneVersion.LUCENE_48;
     static AnalyzerStorage() => Analyzers = [];
 
 
