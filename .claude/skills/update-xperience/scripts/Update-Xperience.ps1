@@ -148,7 +148,8 @@ function Step-Normalize($dg) {
 }
 
 # Every package the target DancingGoat pins, when the props file also declares it (Include or Update)
-function Update-PackageVersions($path, $label) {
+# $fileVersion: the Xperience version the file is on before the update (its Kentico.Xperience.WebApp version)
+function Update-PackageVersions($path, $label, $fileVersion) {
     $text = [IO.File]::ReadAllText($path)
     foreach ($pv in $targetProps.Project.ItemGroup.PackageVersion) {
         $pattern = "(<PackageVersion (?:Include|Update)=`"(?i:$([regex]::Escape($pv.Include)))`" Version=`")[^`"]+(`")"
@@ -157,11 +158,18 @@ function Update-PackageVersions($path, $label) {
             Write-Host "NuGet ($label) $($pv.Include) -> $($pv.Version)"
         }
     }
-    # Kentico packages the template only references transitively (Kentico.Xperience.Core) still move together
+    # Kentico packages the template only references transitively (Kentico.Xperience.Core) still move together.
+    # Platform packages share the file's Xperience version; Kentico integrations (Kentico.Xperience.Lucene)
+    # version separately, so any other version is left alone and reported.
     $pattern = '(<PackageVersion (?:Include|Update)="((?i:Kentico\.Xperience\.)[^"]+)" Version=")([^"]+)(")'
     $text = [regex]::Replace($text, $pattern, {
             param($m)
-            if ($m.Groups[3].Value -eq $Version) { return $m.Value }
+            $old = $m.Groups[3].Value
+            if ($old -eq $Version) { return $m.Value }
+            if ($old -ne $fileVersion) {
+                Write-Warning "NuGet ($label) $($m.Groups[2].Value) $old kept: not the file's Xperience version $fileVersion. Update it by hand if it is a platform package."
+                return $m.Value
+            }
             Write-Host "NuGet ($label) $($m.Groups[2].Value) -> $Version"
             $m.Groups[1].Value + $Version + $m.Groups[4].Value
         })
@@ -237,7 +245,7 @@ if ($updateDancingGoat) {
     Get-ChildItem $dgPath -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending |
         Where-Object { -not (Get-ChildItem $_.FullName -Force) } | Remove-Item
 
-    Update-PackageVersions $examplesPropsPath 'examples'
+    Update-PackageVersions $examplesPropsPath 'examples' $current
 
     # Root tool manifest: dbmanager follows the DancingGoat database version
     $toolsPath = Join-Path $root '.config/dotnet-tools.json'
@@ -264,7 +272,7 @@ if ($updateDancingGoat) {
 }
 
 if ($updateLibraries) {
-    Update-PackageVersions $propsPath 'root'
+    Update-PackageVersions $propsPath 'root' $libraryCurrent
 
     # Admin client npm dependencies shared with the target admin sample
     $sample = Get-Content (Join-Path $target.Admin 'Client/package.json') -Raw | ConvertFrom-Json

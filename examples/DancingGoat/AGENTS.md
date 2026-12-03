@@ -88,7 +88,8 @@ The page template view is `PageTemplates/SearchPage/_DancingGoat_SearchPage.csht
 
 Stored in the CI repository (`App_Data/CIRepository`), not in code:
 
-- The `DancingGoatGlobal` index: channel `DancingGoatPages`, path `/%`, article and product page types, reusable product types, `en` and `es`, Standard analyzer.
+- The `DancingGoatGlobal` index: channel `DancingGoatPages`, paths `/Articles/%` (article pages) and `/Products/%` (product pages), reusable product types, `en` and `es`, Standard analyzer.
+- The `Pages` index: same strategy, path `/%` with all page types, `en` and `es`.
 - The `DancingGoat.SearchPage` page type and its pages (`/Search` tree path; `/search` and `/es/buscar` URLs).
 - The `ArticleTopics` taxonomy and the `ArticlePageTopics` field on `DancingGoat.ArticlePage`.
 
