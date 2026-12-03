@@ -111,6 +111,6 @@ The package version comes from `VersionPrefix` and `VersionSuffix` in `Directory
 
 1. Set `VersionPrefix` to the new version. For a pre-release, set `VersionSuffix` to `prerelease-1` and raise the number for each further pre-release of the same version.
 2. Merge the version change to `main` through a pull request.
-3. Run the manual Azure DevOps pipeline at `.azuredevops/pipelines/build-and-release.yaml`. It builds, signs, tests, and packs the packages, then publishes them to NuGet.org after approval.
+3. Run the manual Azure DevOps pipeline at `.azuredevops/pipelines/build-and-release.yml`. It builds, signs, tests, and packs the packages, then publishes them to NuGet.org after approval.
 4. Test a pre-release in a real project. When it is ready, remove `VersionSuffix`, merge the change, and run the pipeline for the full release.
 5. After a successful full release, create the GitHub release and tag `v<version>` on the released commit, with generated release notes. If a version is already on NuGet.org, raise it instead of rerunning the publish.

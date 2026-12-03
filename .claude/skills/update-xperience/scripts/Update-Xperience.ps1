@@ -157,6 +157,14 @@ function Update-PackageVersions($path, $label) {
             Write-Host "NuGet ($label) $($pv.Include) -> $($pv.Version)"
         }
     }
+    # Kentico packages the template only references transitively (Kentico.Xperience.Core) still move together
+    $pattern = '(<PackageVersion (?:Include|Update)="((?i:Kentico\.Xperience\.)[^"]+)" Version=")([^"]+)(")'
+    $text = [regex]::Replace($text, $pattern, {
+            param($m)
+            if ($m.Groups[3].Value -eq $Version) { return $m.Value }
+            Write-Host "NuGet ($label) $($m.Groups[2].Value) -> $Version"
+            $m.Groups[1].Value + $Version + $m.Groups[4].Value
+        })
     [IO.File]::WriteAllText($path, $text)
 }
 
@@ -242,6 +250,17 @@ if ($updateDancingGoat) {
         }
     }
     [IO.File]::WriteAllText($toolsPath, $toolsText)
+
+    # Root .mcp.json: Management MCP follows DancingGoat's Kentico.Xperience.ManagementApi version.
+    # Only the package version changes; the API URL, port and secret stay as configured.
+    $mcpPath = Join-Path $root '.mcp.json'
+    $mcpText = [IO.File]::ReadAllText($mcpPath)
+    $mcpPattern = '(@kentico/management-api-mcp@)[^"\s]+'
+    if ($mcpText -match $mcpPattern) {
+        $mcpText = $mcpText -replace $mcpPattern, "`${1}$Version"
+        [IO.File]::WriteAllText($mcpPath, $mcpText)
+        Write-Host "MCP @kentico/management-api-mcp -> $Version"
+    }
 }
 
 if ($updateLibraries) {

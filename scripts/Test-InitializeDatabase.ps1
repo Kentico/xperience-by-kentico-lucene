@@ -18,7 +18,14 @@ function dotnet {
     switch ($args[0]) {
         'tool' { return }
         'user-secrets' {
-            if ($args[1] -eq 'list') { return 'CMSHashStringSalt = fixture-local-override' }
+            if ($args[1] -eq 'list') {
+                # A native command sets LASTEXITCODE only on exit, after its output; a pipeline stopped early never sees it
+                $global:LASTEXITCODE = $null
+                'Other = value'
+                'CMSHashStringSalt = fixture-local-override'
+                $global:LASTEXITCODE = 0
+                return
+            }
             return
         }
         'kentico-xperience-dbmanager' {

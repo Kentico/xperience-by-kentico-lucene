@@ -100,8 +100,10 @@ if (-not $HashStringSalt) { $HashStringSalt = $committedSalt }
 if ($useUserSecrets) {
     Push-Location $project
     try {
-        $stored = dotnet user-secrets list 2>$null | Where-Object { $_ -like 'CMSHashStringSalt = *' } | Select-Object -First 1
+        # Collect all output first: stopping the pipeline early would leave LASTEXITCODE unset
+        $secrets = @(dotnet user-secrets list 2>$null)
         if ($LASTEXITCODE -ne 0) { throw 'dotnet user-secrets list failed' }
+        $stored = $secrets | Where-Object { $_ -like 'CMSHashStringSalt = *' } | Select-Object -First 1
         if ($stored -and -not $HashStringSalt) { $HashStringSalt = $stored.Substring('CMSHashStringSalt = '.Length) }
     }
     finally {

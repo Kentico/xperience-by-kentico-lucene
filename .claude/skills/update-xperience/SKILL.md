@@ -39,7 +39,7 @@ The script prints two paths from the target template:
 - `.mcp.json`: add any MCP server it has that the root `.mcp.json` lacks, keeping the root's port and secret.
 - DancingGoat skills: for each skill folder, bring its content into the root `.claude/skills/<name>/`, keeping the root's `description` and the line saying paths are relative to `examples/DancingGoat/`. A skill with no root copy is added the same way.
 
-Pin `@kentico/management-api-mcp` in the root `.mcp.json` to the target Xperience version; do not use `latest`. Keep the root's port and secret.
+The script pins `@kentico/management-api-mcp` in the root `.mcp.json` to the target Xperience version; check it did, and never use `latest`. Keep the root's port and secret.
 
 Done when every MCP server in the target file exists in the root file, the Management API MCP package version matches the target Xperience version, and every target skill body matches its root copy apart from those two lines.
 
