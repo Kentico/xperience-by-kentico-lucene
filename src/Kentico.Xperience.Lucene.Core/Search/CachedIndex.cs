@@ -45,10 +45,22 @@ internal sealed class CachedIndex
     }
 
 
-    public static CachedIndex Open(LuceneIndex index, ILuceneIndexService indexService)
-    {
-        var published = index.StorageContext.TryGetPublishedIndex();
+    public static CachedIndex Open(LuceneIndex index) =>
+        Open(index.StorageContext.TryGetPublishedIndex(), index.LuceneAnalyzer);
 
+
+    /// <summary>
+    /// Opens a cached index over the given published generation, or over an empty in-memory index when there
+    /// is none.
+    /// </summary>
+    /// <remarks>
+    /// Read-only: it never creates or writes a folder. The model may already be stale when a folder is opened
+    /// - the generation can be published (renamed) or moved to the trash right after it was resolved - and
+    /// writing at a stale path recreates a stray generation folder. That is how a published index ended up
+    /// paired with a freshly created, empty unpublished taxonomy, breaking every faceted search.
+    /// </remarks>
+    internal static CachedIndex Open(IndexStorageModel? published, Analyzer analyzer)
+    {
         if (published is null)
         {
             // Nothing is published yet - either the index has never been built, or a rebuild is in progress
@@ -56,25 +68,21 @@ internal sealed class CachedIndex
             // than opening the unpublished generation the rebuild is writing into: a reader there holds
             // handles inside the folder and blocks the rename that publishes it. The entry is invalidated
             // once the generation is published, so the next search opens the real index.
-            return OpenEmpty(index.LuceneAnalyzer);
+            return OpenEmpty(analyzer);
         }
 
-        // Cold start: ensure the index directory exists so the reader can be opened. This enumeration
-        // happens once per generation (on cache miss), not on every search.
+        // The generation was moved away after it was resolved (a concurrent reset or publish). Serve an empty
+        // index instead of recreating the folder; the operation that moved it invalidates this entry.
         if (!CmsDirectory.Exists(published.Path))
         {
-            indexService.UseWriter(index, writer =>
-            {
-                writer.Commit();
-                return true;
-            }, published);
+            return OpenEmpty(analyzer);
         }
 
-        var dir = CmsIODirectory.Open(published.Path);
+        var dir = CmsIODirectory.OpenForReading(published.Path);
         try
         {
             var manager = new SearcherManager(dir, null);
-            return new CachedIndex(dir, manager, () => OpenTaxonomy(index, indexService, published));
+            return new CachedIndex(dir, manager, () => OpenTaxonomy(published));
         }
         catch
         {
@@ -131,20 +139,17 @@ internal sealed class CachedIndex
     }
 
 
-    private static TaxonomyResources OpenTaxonomy(LuceneIndex index, ILuceneIndexService indexService, IndexStorageModel storage)
+    private static TaxonomyResources OpenTaxonomy(IndexStorageModel storage)
     {
-        // Cold start: ensure the taxonomy directory exists before opening a reader over it.
+        // An index that has never had a faceted document indexed has no taxonomy folder. Serve an empty
+        // in-memory taxonomy rather than creating one: the folder must only ever be written by indexing,
+        // never by a reader holding a possibly stale path.
         if (!CmsDirectory.Exists(storage.TaxonomyPath))
         {
-            indexService.UseIndexAndTaxonomyWriter(index, (writer, taxonomyWriter) =>
-            {
-                writer.Commit();
-                taxonomyWriter.Commit();
-                return true;
-            }, storage);
+            return OpenEmptyTaxonomy();
         }
 
-        var dir = CmsIODirectory.Open(storage.TaxonomyPath);
+        var dir = CmsIODirectory.OpenForReading(storage.TaxonomyPath);
         try
         {
             return new TaxonomyResources(dir, new DirectoryTaxonomyReader(dir));

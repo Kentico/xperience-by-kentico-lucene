@@ -20,7 +20,14 @@ internal static class LuceneIndexLockHelper
     /// </summary>
     internal static string GetLockFilePath(string indexName, IHostEnvironment environment)
     {
-        // Lock file is stored on local file system, not in CMS.IO storage
+        // Lock file is stored on local file system, not in CMS.IO storage. A rooted index path is made relative
+        // first - Path.Combine would otherwise discard the lock root and put the lock file (and its open handle)
+        // inside the index folder itself, which blocks renaming that folder.
+        if (Path.IsPathRooted(indexName))
+        {
+            indexName = indexName[(Path.GetPathRoot(indexName)?.Length ?? 0)..].Replace(":", string.Empty);
+        }
+
         string lockDir = Path.Combine(environment.ContentRootPath, "$LuceneLocks", indexName);
         return Path.Combine(lockDir, LOCK_FILE_NAME);
     }
