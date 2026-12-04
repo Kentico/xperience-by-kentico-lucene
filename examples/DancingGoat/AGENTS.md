@@ -80,17 +80,20 @@ The site search uses this repository's Lucene library (project reference to `src
 | ---- | ---- |
 | `DancingGoatSearchIndexingStrategy.cs` | Maps article and product pages to Lucene documents (`INDEX_NAME`, `STRATEGY_NAME`), adds facet fields, and finds product pages to reindex when a linked product changes. Secured (members-only) pages are indexed with an `IsSecured` field (`CMSLuceneSearch:IncludeSecuredItems` is on in `appsettings.json`). |
 | `DancingGoatSearchFacets.cs` | Single list of taxonomy facets (`TAXONOMY_FACETS`) and the content type facet constants. Used by the strategy, service, and controller. |
-| `DancingGoatSearchService.cs` | Runs the query with drill sideways so facet counts reflect the other selected filters. Hides facet groups with no matches. Leaves out secured pages unless the visitor is signed in. Handles sort, paging, highlighting. |
-| `DancingGoatSearchController.cs` | Route handler for the `DancingGoat.SearchPage` page type. Returns a `TemplateResult` with the search view model. |
+| `DancingGoatSearchService.cs` | Searches the given index and takes its facets configuration from that index's strategy. Runs the query with drill sideways so facet counts reflect the other selected filters. Hides facet groups with no matches. Leaves out secured pages unless the visitor is signed in. Handles sort, paging, highlighting. |
+| `DancingGoatSearchController.cs` | Route handler for the `DancingGoat.SearchPage` page type. Reads the page template properties and returns a `TemplateResult` with the search view model. |
+| `DancingGoatSearchPageTemplateProperties.cs` | Search page template properties: the searched index (defaults to `DancingGoatGlobal`) and "Include all languages", which turns off the page language filter. |
 | `DancingGoatSearchIndexRebuildModule.cs` | Rebuilds the index on startup when it has no documents. |
 
-The page template view is `PageTemplates/SearchPage/_DancingGoat_SearchPage.cshtml`. It builds every search link from the current page path (`DancingGoatSearchPageViewModel.GetUrl`), so language versions of the page work without extra routing.
+The page template view is `PageTemplates/SearchPage/_DancingGoat_SearchPage.cshtml`. It builds every search link from the current page path (`DancingGoatSearchPageViewModel.GetUrl`), so language versions of the page work without extra routing. The search form's `data-search-index` attribute names the searched index.
 
 Stored in the CI repository (`App_Data/CIRepository`), not in code:
 
 - The `DancingGoatGlobal` index: channel `DancingGoatPages`, paths `/Articles/%` (article pages) and `/Products/%` (product pages), reusable product types, `en` and `es`, Standard analyzer.
-- The `Pages` index: same strategy, path `/%` with all page types, `en` and `es`.
-- The `DancingGoat.SearchPage` page type and its pages (`/Search` tree path; `/search` and `/es/buscar` URLs).
+- The `SpanishPages` index: same strategy, path `/%` with all page types, `es` only.
+- The `DancingGoat.SearchPage` page type and its pages:
+  - `/Search` tree path (`/search` and `/es/buscar` URLs) searches `DancingGoatGlobal`.
+  - `/Buscar_en_indice_espanol` tree path (`es` only, `/es/buscar-indice-espanol` URL) searches `SpanishPages` with "Include all languages" on, so language fallback documents in the index are visible.
 - The `ArticleTopics` taxonomy and the `ArticlePageTopics` field on `DancingGoat.ArticlePage`.
 
 Change these with the Management MCP (or the administration) while the site runs with CI enabled, then run `dotnet run -- --kxp-ci-store` and commit the `App_Data/CIRepository` changes with the code. Changes to the Lucene index itself need the admin UI (Lucene application); the Management MCP does not cover it.

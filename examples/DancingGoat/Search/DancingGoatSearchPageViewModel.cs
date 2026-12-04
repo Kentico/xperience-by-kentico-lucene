@@ -36,10 +36,12 @@ public sealed record DancingGoatSearchResponse(
 }
 
 /// <param name="response">The search results and facet groups.</param>
+/// <param name="indexName">The searched index, selected in the page template properties.</param>
 /// <param name="sortBy">The selected sort order.</param>
 /// <param name="pagePath">The path of the current search page, used as the base of every search link.</param>
-public sealed class DancingGoatSearchPageViewModel(DancingGoatSearchResponse response, string? sortBy, string pagePath)
+public sealed class DancingGoatSearchPageViewModel(DancingGoatSearchResponse response, string indexName, string? sortBy, string pagePath)
 {
+    public string IndexName { get; } = indexName;
     public LuceneSearchResultModel<DancingGoatSearchResultModel> Results { get; } = response.Results;
     public IReadOnlyList<DancingGoatSearchFacetGroupViewModel> FacetGroups { get; } = response.FacetGroups;
     public bool IsUnavailable { get; } = response.IsUnavailable;
