@@ -1,7 +1,7 @@
 @using DancingGoat.Helpers
 @using DancingGoat.Search
 
-@model TemplateViewModel
+@model TemplateViewModel<DancingGoatSearchPageTemplateProperties>
 
 @{
     var search = Model.GetTemplateModel<DancingGoatSearchPageViewModel>();
@@ -63,7 +63,7 @@
 
 <section class="block-tight">
     <div class="wrap">
-        <form method="get" action="@formAction" class="search-form" role="search">
+        <form method="get" action="@formAction" class="search-form" role="search" data-search-index="@search.IndexName">
             <div class="search-query">
                 <label for="query">@HtmlLocalizer["Search all content"]</label>
                 <div class="search-input-wrap">
