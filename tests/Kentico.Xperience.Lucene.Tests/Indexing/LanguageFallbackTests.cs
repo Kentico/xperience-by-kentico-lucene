@@ -65,7 +65,6 @@ public class LanguageFallbackTests : UnitTests
         };
 
         var index = new LuceneIndex(indexModel, [], [], LuceneVersion.LUCENE_48);
-        using var analyzer = index.LuceneAnalyzer;
 
         Assert.That(index.UseLanguageFallbacks, Is.EqualTo(useLanguageFallbacks));
     }
