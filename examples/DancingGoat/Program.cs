@@ -81,6 +81,7 @@ if (builder.Environment.IsDevelopment())
     builder.Services.Configure<UrlResolveOptions>(options => options.UseSSL = false);
 }
 
+builder.AddDancingGoatLocalEnvironment();
 builder.AddDancingGoatManagementApi();
 
 var app = builder.Build();
@@ -104,6 +105,8 @@ app.UseAuthorization();
 app.UseStatusCodePagesWithReExecute("/error/{0}");
 
 app.Kentico().MapRoutes();
+
+app.MapDancingGoatSearchRebuildHook();
 
 app.MapControllerRoute(
    name: "error",

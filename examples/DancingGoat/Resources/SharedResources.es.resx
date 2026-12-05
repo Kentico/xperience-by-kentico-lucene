@@ -726,6 +726,12 @@
   <data name="results" xml:space="preserve">
     <value>resultados</value>
   </data>
+  <data name="Search is temporarily unavailable." xml:space="preserve">
+    <value>La búsqueda no está disponible temporalmente.</value>
+  </data>
+  <data name="The search experience is being updated and is temporarily unavailable. Please try again in a moment." xml:space="preserve">
+    <value>La búsqueda se está actualizando y no está disponible temporalmente. Inténtalo de nuevo en un momento.</value>
+  </data>
   <data name="Try a different search or remove a filter to explore more." xml:space="preserve">
     <value>Prueba otra búsqueda o quita un filtro para explorar más.</value>
   </data>

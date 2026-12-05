@@ -22,7 +22,8 @@ public sealed class DancingGoatSearchService(
     ILuceneSearchService luceneSearchService,
     ILuceneIndexManager luceneIndexManager,
     DancingGoatSearchIndexingStrategy strategy,
-    ITaxonomyRetriever taxonomyRetriever)
+    ITaxonomyRetriever taxonomyRetriever,
+    ILogger<DancingGoatSearchService> logger)
 {
     private const int MAX_RESULTS = 1000;
     private const int MAX_PAGE_SIZE = 50;
@@ -35,6 +36,7 @@ public sealed class DancingGoatSearchService(
     private readonly ILuceneIndexManager luceneIndexManager = luceneIndexManager;
     private readonly DancingGoatSearchIndexingStrategy strategy = strategy;
     private readonly ITaxonomyRetriever taxonomyRetriever = taxonomyRetriever;
+    private readonly ILogger<DancingGoatSearchService> logger = logger;
 
     /// <param name="filters">Selected taxonomy tag identifiers keyed by <see cref="DancingGoatSearchFacetDefinition.QueryParameter"/>.</param>
     /// <param name="includeSecuredItems">Whether pages that require authentication are returned (the visitor is signed in).</param>
@@ -78,7 +80,36 @@ public sealed class DancingGoatSearchService(
                 Occur.MUST);
         }
 
-        return luceneSearchService.UseSearcherWithDrillSideways(
+        // A rebuild removes the published generation until the new one is published. The library then searches
+        // an empty index, so tell visitors search is unavailable instead of showing "no results".
+        if (index.StorageContext.TryGetPublishedIndex() is null)
+        {
+            return DancingGoatSearchResponse.Unavailable(searchText, pageSize, contentType);
+        }
+
+        try
+        {
+            return SearchIndex(index, query, textQuery, searchText, filters, taxonomyLabels, pageSize, page, contentType, sortBy);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(new EventId(0, "SEARCH_UNAVAILABLE"), exception, "Search over the {IndexName} index failed for query '{Query}'", index.IndexName, searchText);
+            return DancingGoatSearchResponse.Unavailable(searchText, pageSize, contentType);
+        }
+    }
+
+    private DancingGoatSearchResponse SearchIndex(
+        LuceneIndex index,
+        BooleanQuery query,
+        Query textQuery,
+        string? searchText,
+        IReadOnlyDictionary<string, string> filters,
+        Dictionary<string, Dictionary<string, string>> taxonomyLabels,
+        int pageSize,
+        int page,
+        string? contentType,
+        string? sortBy) =>
+        luceneSearchService.UseSearcherWithDrillSideways(
             index,
             (searcher, drillSideways) =>
             {
@@ -126,7 +157,6 @@ public sealed class DancingGoatSearchService(
 
                 return new DancingGoatSearchResponse(results, facetGroups);
             });
-    }
 
     private static DancingGoatSearchFacetGroupViewModel GetFacetGroup(
         DancingGoatSearchFacetDefinition definition,
