@@ -6,7 +6,7 @@
     <ObjectType>cms.channel</ObjectType>
   </WebsiteChannelChannelID>
   <WebsiteChannelDefaultCookieLevel>1000</WebsiteChannelDefaultCookieLevel>
-  <WebsiteChannelDomain>localhost</WebsiteChannelDomain>
+  <WebsiteChannelDomain>localhost:14536</WebsiteChannelDomain>
   <WebsiteChannelGUID>55e3ae4b-3843-46b8-95d5-79611c371d6f</WebsiteChannelGUID>
   <WebsiteChannelHomePage>/Home</WebsiteChannelHomePage>
   <WebsiteChannelLanguageRoutingMode>0</WebsiteChannelLanguageRoutingMode>

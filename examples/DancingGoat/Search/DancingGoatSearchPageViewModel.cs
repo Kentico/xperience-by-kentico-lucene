@@ -15,17 +15,36 @@ public sealed record DancingGoatSearchFacetGroupViewModel(
     bool IsOpenByDefault,
     IReadOnlyList<DancingGoatSearchFacetOptionViewModel> Options);
 
+/// <param name="IsUnavailable">The index could not be searched, for example while it is being rebuilt.</param>
 public sealed record DancingGoatSearchResponse(
     LuceneSearchResultModel<DancingGoatSearchResultModel> Results,
-    IReadOnlyList<DancingGoatSearchFacetGroupViewModel> FacetGroups);
+    IReadOnlyList<DancingGoatSearchFacetGroupViewModel> FacetGroups,
+    bool IsUnavailable = false)
+{
+    public static DancingGoatSearchResponse Unavailable(string? query, int pageSize, string? contentType) =>
+        new(
+            new LuceneSearchResultModel<DancingGoatSearchResultModel>
+            {
+                Query = query ?? string.Empty,
+                Page = 1,
+                PageSize = pageSize,
+                Facet = contentType,
+                Hits = []
+            },
+            [],
+            IsUnavailable: true);
+}
 
 /// <param name="response">The search results and facet groups.</param>
+/// <param name="indexName">The searched index, selected in the page template properties.</param>
 /// <param name="sortBy">The selected sort order.</param>
 /// <param name="pagePath">The path of the current search page, used as the base of every search link.</param>
-public sealed class DancingGoatSearchPageViewModel(DancingGoatSearchResponse response, string? sortBy, string pagePath)
+public sealed class DancingGoatSearchPageViewModel(DancingGoatSearchResponse response, string indexName, string? sortBy, string pagePath)
 {
+    public string IndexName { get; } = indexName;
     public LuceneSearchResultModel<DancingGoatSearchResultModel> Results { get; } = response.Results;
     public IReadOnlyList<DancingGoatSearchFacetGroupViewModel> FacetGroups { get; } = response.FacetGroups;
+    public bool IsUnavailable { get; } = response.IsUnavailable;
     public string? SortBy { get; } = sortBy;
     public string PagePath { get; } = pagePath;
 

@@ -38,6 +38,21 @@
 | Recompile styles + bundles | `npm run build`                            |
 | Accessibility scan        | `npm run a11y -- <url> [<url> ...]`         |
 
+Sample npm dependencies skip install scripts by default. Before the first
+accessibility scan, install ChromeDriver with
+`npm rebuild chromedriver --ignore-scripts=false`.
+
+From the repository root, `aspire run` starts the site and Lucene admin client.
+The root `setup-local` skill and `scripts/Initialize-Database.ps1` use the root
+dbmanager tool and preserve the committed macro salt and existing CI objects.
+Use a separately named database for fresh checks; never recreate one without
+approval. SDK 11 / .NET 10 and Node 26 are tooling baselines; sample Xperience
+31.10.0 and library minimum 31.6.0 stay separate.
+
+Development and CI use local Mailpit on port 1025. Development also configures
+email processing and a 48-hour admin session; CI uses embedded admin assets instead
+of Proxy mode. Production keeps the existing email/session behavior.
+
 ## Content changes
 
 If you change the site's content model (add or remove fields, define new content types or schemas, etc.), you must run the following commands to regenerate the code files.
@@ -65,16 +80,20 @@ The site search uses this repository's Lucene library (project reference to `src
 | ---- | ---- |
 | `DancingGoatSearchIndexingStrategy.cs` | Maps article and product pages to Lucene documents (`INDEX_NAME`, `STRATEGY_NAME`), adds facet fields, and finds product pages to reindex when a linked product changes. Secured (members-only) pages are indexed with an `IsSecured` field (`CMSLuceneSearch:IncludeSecuredItems` is on in `appsettings.json`). |
 | `DancingGoatSearchFacets.cs` | Single list of taxonomy facets (`TAXONOMY_FACETS`) and the content type facet constants. Used by the strategy, service, and controller. |
-| `DancingGoatSearchService.cs` | Runs the query with drill sideways so facet counts reflect the other selected filters. Hides facet groups with no matches. Leaves out secured pages unless the visitor is signed in. Handles sort, paging, highlighting. |
-| `DancingGoatSearchController.cs` | Route handler for the `DancingGoat.SearchPage` page type. Returns a `TemplateResult` with the search view model. |
+| `DancingGoatSearchService.cs` | Searches the given index and takes its facets configuration from that index's strategy. Runs the query with drill sideways so facet counts reflect the other selected filters. Hides facet groups with no matches. Leaves out secured pages unless the visitor is signed in. Handles sort, paging, highlighting. |
+| `DancingGoatSearchController.cs` | Route handler for the `DancingGoat.SearchPage` page type. Reads the page template properties and returns a `TemplateResult` with the search view model. |
+| `DancingGoatSearchPageTemplateProperties.cs` | Search page template properties: the searched index (defaults to `DancingGoatGlobal`) and "Include all languages", which turns off the page language filter. |
 | `DancingGoatSearchIndexRebuildModule.cs` | Rebuilds the index on startup when it has no documents. |
 
-The page template view is `PageTemplates/SearchPage/_DancingGoat_SearchPage.cshtml`. It builds every search link from the current page path (`DancingGoatSearchPageViewModel.GetUrl`), so language versions of the page work without extra routing.
+The page template view is `PageTemplates/SearchPage/_DancingGoat_SearchPage.cshtml`. It builds every search link from the current page path (`DancingGoatSearchPageViewModel.GetUrl`), so language versions of the page work without extra routing. The search form's `data-search-index` attribute names the searched index.
 
 Stored in the CI repository (`App_Data/CIRepository`), not in code:
 
-- The `DancingGoatGlobal` index: channel `DancingGoatPages`, path `/%`, article and product page types, reusable product types, `en` and `es`, Standard analyzer.
-- The `DancingGoat.SearchPage` page type and its pages (`/Search` tree path; `/search` and `/es/buscar` URLs).
+- The `DancingGoatGlobal` index: channel `DancingGoatPages`, paths `/Articles/%` (article pages) and `/Products/%` (product pages), reusable product types, `en` and `es`, Standard analyzer.
+- The `SpanishPages` index: same strategy, path `/%` with all page types, `es` only.
+- The `DancingGoat.SearchPage` page type and its pages:
+  - `/Search` tree path (`/search` and `/es/buscar` URLs) searches `DancingGoatGlobal`.
+  - `/Buscar_en_indice_espanol` tree path (`es` only, `/es/buscar-indice-espanol` URL) searches `SpanishPages` with "Include all languages" on, so language fallback documents in the index are visible.
 - The `ArticleTopics` taxonomy and the `ArticlePageTopics` field on `DancingGoat.ArticlePage`.
 
 Change these with the Management MCP (or the administration) while the site runs with CI enabled, then run `dotnet run -- --kxp-ci-store` and commit the `App_Data/CIRepository` changes with the code. Changes to the Lucene index itself need the admin UI (Lucene application); the Management MCP does not cover it.
@@ -96,7 +115,10 @@ Change these with the Management MCP (or the administration) while the site runs
 
 ## Kentico MCP Servers
 
-Both servers are configured in `.mcp.json` at the repository root. The values are committed, and the Management MCP URL
+Canonical shared skills, including DancingGoat-scoped `design-conventions`, live
+at root `.claude/skills` for both Copilot and Claude. Do not recreate nested copies.
+
+Kentico servers and Aspire are configured in `.mcp.json` at the repository root. The values are committed, and the Management MCP URL
 and secret mirror the `ManagementApi` section of `appsettings.Development.json`.
 
 - **Kentico Docs MCP** (`kentico-docs-mcp`) is the **primary source** for any question about Xperience by Kentico APIs, configuration, and usage patterns. Prefer it over web search and over prior knowledge.

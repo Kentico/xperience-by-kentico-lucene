@@ -9,7 +9,7 @@ public static class DancingGoatSearchStartupExtensions
             builder.RegisterStrategy<DancingGoatSearchIndexingStrategy>(DancingGoatSearchIndexingStrategy.STRATEGY_NAME);
         }, configuration);
 
-        services.AddSingleton<DancingGoatSearchService>();
+        services.AddScoped<DancingGoatSearchService>();
 
         return services;
     }

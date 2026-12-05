@@ -1,7 +1,7 @@
 @using DancingGoat.Helpers
 @using DancingGoat.Search
 
-@model TemplateViewModel
+@model TemplateViewModel<DancingGoatSearchPageTemplateProperties>
 
 @{
     var search = Model.GetTemplateModel<DancingGoatSearchPageViewModel>();
@@ -63,7 +63,7 @@
 
 <section class="block-tight">
     <div class="wrap">
-        <form method="get" action="@formAction" class="search-form" role="search">
+        <form method="get" action="@formAction" class="search-form" role="search" data-search-index="@search.IndexName">
             <div class="search-query">
                 <label for="query">@HtmlLocalizer["Search all content"]</label>
                 <div class="search-input-wrap">
@@ -144,28 +144,38 @@
                     </nav>
                 }
 
-                <div class="search-toolbar">
-                    <p class="search-count" role="status">
-                        @HtmlLocalizer["{0} results", search.Results.TotalHits]
-                    </p>
-                    <form method="get" action="@formAction" class="search-sort">
-                        @foreach (var parameter in HiddenParameters("sortBy"))
-                        {
-                            <input type="hidden" name="@parameter.Key" value="@parameter.Value" />
-                        }
-                        <label for="sortBy">@HtmlLocalizer["Sort by"]</label>
-                        <div class="select-wrap">
-                            <select class="select" id="sortBy" name="sortBy">
-                                <option value="" selected="@(string.IsNullOrEmpty(search.SortBy))">@HtmlLocalizer["Relevance"]</option>
-                                <option value="a-z" selected="@(search.SortBy == "a-z")">@HtmlLocalizer["Title A-Z"]</option>
-                                <option value="z-a" selected="@(search.SortBy == "z-a")">@HtmlLocalizer["Title Z-A"]</option>
-                            </select>
-                        </div>
-                        <button class="search-sort-apply" type="submit">@HtmlLocalizer["Apply"]</button>
-                    </form>
-                </div>
+                @if (!search.IsUnavailable)
+                {
+                    <div class="search-toolbar">
+                        <p class="search-count" role="status">
+                            @HtmlLocalizer["{0} results", search.Results.TotalHits]
+                        </p>
+                        <form method="get" action="@formAction" class="search-sort">
+                            @foreach (var parameter in HiddenParameters("sortBy"))
+                            {
+                                <input type="hidden" name="@parameter.Key" value="@parameter.Value" />
+                            }
+                            <label for="sortBy">@HtmlLocalizer["Sort by"]</label>
+                            <div class="select-wrap">
+                                <select class="select" id="sortBy" name="sortBy">
+                                    <option value="" selected="@(string.IsNullOrEmpty(search.SortBy))">@HtmlLocalizer["Relevance"]</option>
+                                    <option value="a-z" selected="@(search.SortBy == "a-z")">@HtmlLocalizer["Title A-Z"]</option>
+                                    <option value="z-a" selected="@(search.SortBy == "z-a")">@HtmlLocalizer["Title Z-A"]</option>
+                                </select>
+                            </div>
+                            <button class="search-sort-apply" type="submit">@HtmlLocalizer["Apply"]</button>
+                        </form>
+                    </div>
+                }
 
-                @if (search.Results.Hits.Any())
+                @if (search.IsUnavailable)
+                {
+                    <div class="search-empty search-unavailable" role="status">
+                        <h2>@HtmlLocalizer["Search is temporarily unavailable."]</h2>
+                        <p>@HtmlLocalizer["The search experience is being updated and is temporarily unavailable. Please try again in a moment."]</p>
+                    </div>
+                }
+                else if (search.Results.Hits.Any())
                 {
                     <div class="search-results">
                         @foreach (var result in search.Results.Hits)
