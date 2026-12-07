@@ -54,7 +54,9 @@ jobs:
       # The e2e job runs only with a license; static checks run here for every PR
       - name: Check e2e tests
         working-directory: tests/e2e
+        # pwsh steps otherwise fail only on the last command's exit code
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           npm ci
           npm run typecheck
           npm run lint
@@ -76,6 +78,7 @@ jobs:
       - name: Check admin client
         working-directory: src/Kentico.Xperience.Lucene.Admin/Client
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           npm run typecheck
           npm run lint
           npm run format:check
@@ -155,6 +158,7 @@ jobs:
       - name: Build
         if: env.HAS_LICENSE == 'true'
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           dotnet restore Kentico.Xperience.Lucene.slnx --locked-mode
           dotnet build Kentico.Xperience.Lucene.slnx --configuration Release --no-restore
 
@@ -175,6 +179,7 @@ jobs:
         if: env.HAS_LICENSE == 'true'
         working-directory: tests/e2e
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           npm ci
           npx playwright install --with-deps chromium
 
