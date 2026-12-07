@@ -15,7 +15,8 @@ import {
   Table,
 } from "@kentico/xperience-admin-components";
 import { useFormComponentCommandProvider } from "@kentico/xperience-admin-base";
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 import type {
   CSSObjectWithLabel,
   GroupBase,
