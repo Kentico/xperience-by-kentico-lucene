@@ -21,7 +21,7 @@ namespace DancingGoat.Search;
 public sealed class DancingGoatSearchService(
     ILuceneSearchService luceneSearchService,
     ILuceneIndexManager luceneIndexManager,
-    DancingGoatSearchIndexingStrategy strategy,
+    IServiceProvider serviceProvider,
     ITaxonomyRetriever taxonomyRetriever,
     ILogger<DancingGoatSearchService> logger)
 {
@@ -34,16 +34,20 @@ public sealed class DancingGoatSearchService(
 
     private readonly ILuceneSearchService luceneSearchService = luceneSearchService;
     private readonly ILuceneIndexManager luceneIndexManager = luceneIndexManager;
-    private readonly DancingGoatSearchIndexingStrategy strategy = strategy;
+    private readonly IServiceProvider serviceProvider = serviceProvider;
     private readonly ITaxonomyRetriever taxonomyRetriever = taxonomyRetriever;
     private readonly ILogger<DancingGoatSearchService> logger = logger;
 
+    /// <param name="indexName">The searched index. Its indexing strategy provides the facets configuration.</param>
     /// <param name="filters">Selected taxonomy tag identifiers keyed by <see cref="DancingGoatSearchFacetDefinition.QueryParameter"/>.</param>
+    /// <param name="includeAllLanguages">Whether documents of every language in the index are returned, not only <paramref name="languageName"/>.</param>
     /// <param name="includeSecuredItems">Whether pages that require authentication are returned (the visitor is signed in).</param>
     public async Task<DancingGoatSearchResponse> Search(
+        string indexName,
         string? searchText,
         string languageName,
         IReadOnlyDictionary<string, string> filters,
+        bool includeAllLanguages,
         bool includeSecuredItems,
         int pageSize = 10,
         int page = 1,
@@ -64,13 +68,23 @@ public sealed class DancingGoatSearchService(
                 StringComparer.OrdinalIgnoreCase);
         }
 
-        var index = luceneIndexManager.GetRequiredIndex(DancingGoatSearchIndexingStrategy.INDEX_NAME);
+        var index = luceneIndexManager.GetIndex(indexName);
+        if (index is null)
+        {
+            logger.LogWarning(new EventId(0, "SEARCH_INDEX_MISSING"), "The {IndexName} index selected by the search page does not exist", indexName);
+            return DancingGoatSearchResponse.Unavailable(searchText, pageSize, contentType);
+        }
+
         var textQuery = GetTextQuery(searchText, index);
         var query = new BooleanQuery
         {
-            { textQuery, Occur.MUST },
-            { new TermQuery(new Term(BaseDocumentProperties.LANGUAGE_NAME, languageName)) { Boost = 0 }, Occur.MUST }
+            { textQuery, Occur.MUST }
         };
+
+        if (!includeAllLanguages)
+        {
+            query.Add(new TermQuery(new Term(BaseDocumentProperties.LANGUAGE_NAME, languageName)) { Boost = 0 }, Occur.MUST);
+        }
 
         // Secured pages are in the index, so anonymous visitors must not see them in hits, snippets, or facet counts.
         if (!includeSecuredItems)
@@ -115,7 +129,7 @@ public sealed class DancingGoatSearchService(
             {
                 // Drill sideways counts each selected dimension as if it were not selected, so facet
                 // options reflect every other active filter while the hits reflect all of them.
-                var drillDownQuery = GetDrillDownQuery(query, contentType, filters);
+                var drillDownQuery = GetDrillDownQuery(index, query, contentType, filters);
                 var drillSidewaysResult = drillSideways.Search(
                     drillDownQuery,
                     filter: null,
@@ -197,9 +211,10 @@ public sealed class DancingGoatSearchService(
         return query.GetClauses().Length == 0 ? new MatchAllDocsQuery() : query;
     }
 
-    private DrillDownQuery GetDrillDownQuery(Query query, string? contentType, IReadOnlyDictionary<string, string> filters)
+    private DrillDownQuery GetDrillDownQuery(LuceneIndex index, Query query, string? contentType, IReadOnlyDictionary<string, string> filters)
     {
-        var drillDownQuery = new DrillDownQuery(strategy.FacetsConfigFactory(), query);
+        var strategy = (ILuceneIndexingStrategy)serviceProvider.GetRequiredService(index.LuceneIndexingStrategyType);
+        var drillDownQuery = new DrillDownQuery(strategy.FacetsConfigFactory() ?? new FacetsConfig(), query);
 
         if (!string.IsNullOrWhiteSpace(contentType))
         {

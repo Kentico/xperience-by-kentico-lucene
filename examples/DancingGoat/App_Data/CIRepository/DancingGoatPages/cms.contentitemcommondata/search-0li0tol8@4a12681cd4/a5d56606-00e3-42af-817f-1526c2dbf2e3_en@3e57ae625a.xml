@@ -16,17 +16,54 @@
   <ContentItemCommonDataFirstPublishedWhen>2026-11-16 16:24:15Z</ContentItemCommonDataFirstPublishedWhen>
   <ContentItemCommonDataGUID>a5d56606-00e3-42af-817f-1526c2dbf2e3</ContentItemCommonDataGUID>
   <ContentItemCommonDataIsLatest>True</ContentItemCommonDataIsLatest>
-  <ContentItemCommonDataLastPublishedWhen>2026-11-16 16:24:15Z</ContentItemCommonDataLastPublishedWhen>
+  <ContentItemCommonDataLastPublishedWhen>2026-12-04 04:33:50Z</ContentItemCommonDataLastPublishedWhen>
   <ContentItemCommonDataVersionStatus>2</ContentItemCommonDataVersionStatus>
   <ContentItemCommonDataVisualBuilderTemplateConfiguration>
 <![CDATA[
 {
   "identifier": "DancingGoat.SearchPage",
-  "properties": null,
-  "fieldIdentifiers": null
+  "properties": {
+    "indexNames": [
+      "DancingGoatGlobal"
+    ],
+    "includeAllLanguages": false
+  },
+  "fieldIdentifiers": {
+    "indexNames": "b972527f-59d7-422a-9398-873746ff836d",
+    "includeAllLanguages": "f180b276-6c09-43ca-bb3c-21f4355e5019"
+  }
 }
 ]]>
   </ContentItemCommonDataVisualBuilderTemplateConfiguration>
+  <ContentItemCommonDataVisualBuilderWidgets>
+<![CDATA[
+{
+  "editableAreas": [
+    {
+      "identifier": "top",
+      "sections": [
+        {
+          "identifier": "26dc0c19-304a-43dd-844b-54c00afdfa2a",
+          "type": "DancingGoat.SingleColumnSection",
+          "properties": {
+            "theme": null
+          },
+          "zones": [
+            {
+              "identifier": "6939d9f5-1b0f-49d9-8c6a-45ba46b85d74",
+              "widgets": []
+            }
+          ],
+          "fieldIdentifiers": {
+            "theme": "686188bc-5610-4a57-afbd-2815fd868719"
+          }
+        }
+      ]
+    }
+  ]
+}
+]]>
+  </ContentItemCommonDataVisualBuilderWidgets>
   <SEOFieldsDescription>
     <![CDATA[Search Dancing Goat coffees, brewing gear, and articles.]]>
   </SEOFieldsDescription>
