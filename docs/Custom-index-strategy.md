@@ -230,7 +230,12 @@ a reindex of the original web page item, you can override the `Task<IEnumerable<
 
 In our example an `ArticlePage` web page item has a `ArticlePageArticle` field which represents a reference to related reusable content items that contain the full article content. We include content from the reusable item in our indexed web page, so changes to the reusable item should result in the index being updated for the web page item.
 
-All items returned from either `FindItemsToReindex` method will be passed to `Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)` for indexing.
+Items returned from either `FindItemsToReindex` method are passed to `Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)` for indexing only if the index's configuration includes them. This means the same rules a full rebuild of the index uses:
+
+- Web page items must match one of the index's channels, languages, included paths and the content types selected for that path.
+- Reusable content items must match one of the index's included reusable content types and languages.
+
+Other items are skipped, so a strategy shared by several indexes can return related items from any channel without them leaking into indexes that don't include them. Skipped items are not logged. Channel, language and web page content type names are compared case-sensitively, so build `IndexEventWebPageItemModel` instances with the exact code names used in the index configuration.
 
 ```csharp
 public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
