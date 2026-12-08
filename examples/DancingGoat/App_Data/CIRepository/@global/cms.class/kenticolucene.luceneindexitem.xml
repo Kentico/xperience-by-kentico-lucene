@@ -1,5 +1,16 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <cms.class>
+  <ClassCodeGenerationSettings>
+    <Data>
+      <CodeNameColumn>LuceneIndexItemIndexName</CodeNameColumn>
+      <DisplayNameColumn>LuceneIndexItemIndexName</DisplayNameColumn>
+      <GUIDColumn>LuceneIndexItemGuid</GUIDColumn>
+      <NameSpace>Kentico.Xperience.Lucene.Core</NameSpace>
+      <ObjectType>kenticolucene.luceneindexitem</ObjectType>
+      <UseIdHashtable>False</UseIdHashtable>
+      <UseNameHashtable>False</UseNameHashtable>
+    </Data>
+  </ClassCodeGenerationSettings>
   <ClassDisplayName>Lucene Index Item</ClassDisplayName>
   <ClassFormDefinition>
     <form>

@@ -1,4 +1,4 @@
-﻿using CMS.DataEngine;
+using CMS.DataEngine;
 using CMS.FormEngine;
 using CMS.Modules;
 
@@ -10,6 +10,9 @@ namespace Kentico.Xperience.Lucene.Core;
 /// <param name="resourceProvider">The <see cref="IInfoProvider{ResourceInfo}"/> used to retrieve <see cref="ResourceInfo"/>.</param>
 public class LuceneModuleInstaller(IInfoProvider<ResourceInfo> resourceProvider)
 {
+    // Namespace of the generated Info classes; keep it, the classes are public API
+    private const string CODE_GENERATION_NAMESPACE = "Kentico.Xperience.Lucene.Core";
+
     private readonly IInfoProvider<ResourceInfo> resourceProvider = resourceProvider;
 
 
@@ -70,6 +73,7 @@ public class LuceneModuleInstaller(IInfoProvider<ResourceInfo> resourceProvider)
         info.ClassDisplayName = "Lucene Index Item";
         info.ClassType = ClassType.OTHER;
         info.ClassResourceID = resource.ResourceID;
+        SetCodeGenerationSettings(info, LuceneIndexItemInfo.OBJECT_TYPE, nameof(LuceneIndexItemInfo.LuceneIndexItemGuid), codeNameColumn: nameof(LuceneIndexItemInfo.LuceneIndexItemIndexName), displayNameColumn: nameof(LuceneIndexItemInfo.LuceneIndexItemIndexName));
 
         var formInfo = FormHelper.GetBasicFormDefinition(nameof(LuceneIndexItemInfo.LuceneIndexItemId));
 
@@ -154,6 +158,7 @@ public class LuceneModuleInstaller(IInfoProvider<ResourceInfo> resourceProvider)
         info.ClassDisplayName = "Lucene Path Item";
         info.ClassType = ClassType.OTHER;
         info.ClassResourceID = resource.ResourceID;
+        SetCodeGenerationSettings(info, LuceneIncludedPathItemInfo.OBJECT_TYPE, nameof(LuceneIncludedPathItemInfo.LuceneIncludedPathItemGuid), displayNameColumn: nameof(LuceneIncludedPathItemInfo.LuceneIncludedPathItemChannelName));
 
         var formInfo = FormHelper.GetBasicFormDefinition(nameof(LuceneIncludedPathItemInfo.LuceneIncludedPathItemId));
 
@@ -227,6 +232,7 @@ public class LuceneModuleInstaller(IInfoProvider<ResourceInfo> resourceProvider)
         info.ClassDisplayName = "Lucene Index Assembly Version Item";
         info.ClassType = ClassType.OTHER;
         info.ClassResourceID = resource.ResourceID;
+        SetCodeGenerationSettings(info, LuceneIndexAssemblyVersionItemInfo.OBJECT_TYPE, nameof(LuceneIndexAssemblyVersionItemInfo.LuceneIndexAssemblyVersionItemGuid));
 
         var formInfo = FormHelper.GetBasicFormDefinition(nameof(LuceneIndexAssemblyVersionItemInfo.LuceneIndexAssemblyVersionItemID));
 
@@ -287,6 +293,7 @@ public class LuceneModuleInstaller(IInfoProvider<ResourceInfo> resourceProvider)
         info.ClassDisplayName = "Lucene Indexed Language Item";
         info.ClassType = ClassType.OTHER;
         info.ClassResourceID = resource.ResourceID;
+        SetCodeGenerationSettings(info, LuceneIndexLanguageItemInfo.OBJECT_TYPE, nameof(LuceneIndexLanguageItemInfo.LuceneIndexLanguageItemGuid), displayNameColumn: nameof(LuceneIndexLanguageItemInfo.LuceneIndexLanguageItemName));
 
         var formInfo = FormHelper.GetBasicFormDefinition(nameof(LuceneIndexLanguageItemInfo.LuceneIndexLanguageItemID));
 
@@ -349,6 +356,7 @@ public class LuceneModuleInstaller(IInfoProvider<ResourceInfo> resourceProvider)
         info.ClassDisplayName = "Lucene Reusable Content Type Item";
         info.ClassType = ClassType.OTHER;
         info.ClassResourceID = resource.ResourceID;
+        SetCodeGenerationSettings(info, LuceneReusableContentTypeItemInfo.OBJECT_TYPE, nameof(LuceneReusableContentTypeItemInfo.LuceneReusableContentTypeItemGuid), displayNameColumn: nameof(LuceneReusableContentTypeItemInfo.LuceneReusableContentTypeItemContentTypeName));
 
         var formInfo = FormHelper.GetBasicFormDefinition(nameof(LuceneReusableContentTypeItemInfo.LuceneReusableContentTypeItemId));
 
@@ -412,6 +420,7 @@ public class LuceneModuleInstaller(IInfoProvider<ResourceInfo> resourceProvider)
         info.ClassDisplayName = "Lucene Type Item";
         info.ClassType = ClassType.OTHER;
         info.ClassResourceID = resource.ResourceID;
+        SetCodeGenerationSettings(info, LuceneContentTypeItemInfo.OBJECT_TYPE, nameof(LuceneContentTypeItemInfo.LuceneContentTypeItemGuid), displayNameColumn: nameof(LuceneContentTypeItemInfo.LuceneContentTypeItemContentTypeName));
 
         var formInfo = FormHelper.GetBasicFormDefinition(nameof(LuceneContentTypeItemInfo.LuceneContentTypeItemId));
 
@@ -474,6 +483,36 @@ public class LuceneModuleInstaller(IInfoProvider<ResourceInfo> resourceProvider)
         }
     }
 
+
+    /// <summary>
+    /// Sets the code generator settings of a class, so classes generated from a database (for example the
+    /// sample's, with ./scripts/Update-ObjectTypeClasses.ps1) match the library's: namespace, identifier
+    /// columns.
+    /// </summary>
+    /// <param name="info">The class.</param>
+    /// <param name="objectType">The object type of the class.</param>
+    /// <param name="guidColumn">The GUID column.</param>
+    /// <param name="codeNameColumn">The code name column, if the class has one.</param>
+    /// <param name="displayNameColumn">The display name column, if the class has one.</param>
+    private static void SetCodeGenerationSettings(
+        DataClassInfo info,
+        string objectType,
+        string guidColumn,
+        string codeNameColumn = "",
+        string displayNameColumn = "") =>
+        info.ClassCodeGenerationSettingsInfo = new ClassCodeGenerationSettings
+        {
+            NameSpace = CODE_GENERATION_NAMESPACE,
+            ObjectType = objectType,
+            GuidColumn = guidColumn,
+            CodeNameColumn = codeNameColumn,
+            DisplayNameColumn = displayNameColumn,
+            // Hashtables stay off: the generator's [InfoCache] can't set Priority, so classes that cache
+            // (LuceneIndexItemInfo) declare [InfoCache(..., Priority = NotRemovable)] in their partial class.
+            // [InfoCache] allows one use per class, so enabling these would generate a second one and fail the build.
+            UseIdHashtable = false,
+            UseNameHashtable = false,
+        };
 
     /// <summary>
     /// Ensure that the form is upserted with any existing form

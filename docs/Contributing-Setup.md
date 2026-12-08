@@ -106,6 +106,24 @@ The code generator (`--kxp-codegen --type Classes`) skips every class whose **mo
 - A `CMS` module is a system module: read-only in the administration, and its classes are hidden outside development mode. Manage the data through the library's own UI or API.
 - Keep the released module and class code names: the installer and existing databases depend on them.
 
+### Generate the library's classes
+
+Stop DancingGoat first (`dotnet run` builds it), then from the repository root:
+
+```powershell
+./scripts/Update-ObjectTypeClasses.ps1 -Include "KenticoLucene.<Entity>"
+```
+
+The script runs DancingGoat's code generator with `CMSDevelopmentMode=true` for that process only (never in `appsettings*.json`), `--namespace "Kentico.Xperience.Lucene.Core"` (the released namespace), `--with-provider-class False` (the library uses `IInfoProvider<TInfo>`), and output in `src/Kentico.Xperience.Lucene.Core/InfoModels/<Entity>`. In development mode the generator omits `partial`; the script restores it. `-OutputPath` writes elsewhere, for example to compare before overwriting.
+
+The output follows each class's code generation settings in the database. `LuceneModuleInstaller` sets them (`SetCodeGenerationSettings`, saved only when changed): namespace, object type, GUID, code name and display name columns. Change generated output there, not in `*.generated.cs`. Classes without a separate display name field use their name field as display name, and only `LuceneIndexItemInfo` has a code name (`LuceneIndexItemIndexName`).
+
+The generator can't emit everything, so each class has a partial `<Entity>Info.cs` next to its generated file. It enables `ContinuousIntegrationSettings`; without it the sample's CI repository stops serializing Lucene objects. Keep such additions there. `LuceneIndexItemInfo.cs` also declares `[InfoCache(..., Priority = InfoCachePriority.NotRemovable)]`, which the generator can't produce. `[InfoCache]` allows one use per class, so "Use hashtable" stays off in the settings.
+
+After changing the installer settings, run DancingGoat once and store CI (`--kxp-ci-store`) so `cms.class/kenticolucene.*.xml` keeps them. Review the diff before committing.
+
+Then run `dotnet format`. DancingGoat's own content types and forms are generated without development mode, into DancingGoat (see `examples/DancingGoat/AGENTS.md`).
+
 ## Configuration
 
 The library reads its settings from one root section in the site's `appsettings.json`, bound to an options class. Kentico integrations name it `CMS<ExtensionName>`; this library's released root key is `CMSLuceneSearch` (not `CMSLucene`) and stays as is, since sites that installed it depend on it. Put every library setting under it, and add no other root keys. Document each setting in the docs page for its feature (for example `docs/Indexing-Secured-Items.md`).

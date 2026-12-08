@@ -1,5 +1,20 @@
 # Upgrades
 
+## 15.x -> 16.0.0
+
+Removed obsolete API:
+
+- `LuceneIndexItemInfo.LuceneIndexItemChannelName`. Use `LuceneIncludedPathItemInfo.LuceneIncludedPathItemChannelName`.
+- The 5-parameter `LuceneIndexModel` constructor. Use the constructor that also takes the channels.
+- `LuceneIndexModel.ChannelName` and `LuceneConfigurationModel.ChannelName`. Use `WebsiteChannelName` on items of `Channels`.
+- `LuceneIndexModel.Paths` and `LuceneConfigurationModel.Paths`. Use `IncludedPaths` on items of `Channels`.
+- `LuceneIndex.WebSiteChannelName`. Use `WebsiteChannelName` of each `LuceneIndexChannelConfiguration`.
+- `LuceneIndexConfigurationComponent`, `LuceneIndexConfigurationComponentProperties` and `LuceneIndexConfigurationComponentClientProperties`. Use `LuceneSearchIndexConfigurationComponent`.
+
+The library now saves code generation settings on its module classes (`KenticoLucene.*`). If you use Continuous Integration, the first start after upgrading changes the six `@global/cms.class/kenticolucene.*.xml` files in your CI repository (a new `<ClassCodeGenerationSettings>` element). Store and commit them once. Lucene objects and their file names don't change.
+
+Databases upgraded from versions before 13.0.1 may still have the `LuceneIndexItemChannelName` column. The library no longer reads it.
+
 ## 12.5.0 -> 13.0.1
 
 The core custom module tables have been updated to add multi-channel search support.

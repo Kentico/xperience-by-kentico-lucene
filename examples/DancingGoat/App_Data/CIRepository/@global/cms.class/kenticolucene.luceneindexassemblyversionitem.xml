@@ -1,5 +1,14 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <cms.class>
+  <ClassCodeGenerationSettings>
+    <Data>
+      <GUIDColumn>LuceneIndexAssemblyVersionItemGuid</GUIDColumn>
+      <NameSpace>Kentico.Xperience.Lucene.Core</NameSpace>
+      <ObjectType>kenticolucene.luceneindexassemblyversionitem</ObjectType>
+      <UseIdHashtable>False</UseIdHashtable>
+      <UseNameHashtable>False</UseNameHashtable>
+    </Data>
+  </ClassCodeGenerationSettings>
   <ClassDisplayName>Lucene Index Assembly Version Item</ClassDisplayName>
   <ClassFormDefinition>
     <form>
