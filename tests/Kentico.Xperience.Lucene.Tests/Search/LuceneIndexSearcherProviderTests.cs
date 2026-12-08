@@ -148,7 +148,7 @@ public class LuceneIndexSearcherProviderTests
     [Test]
     public void AcquireInternal_CacheHit_DoesNotReopen()
     {
-        using var provider = new LuceneIndexSearcherProvider(Substitute.For<ILuceneIndexService>());
+        using var provider = new LuceneIndexSearcherProvider();
         var dir = CreateCommittedIndex();
         int opens = 0;
         CachedIndex Factory()
@@ -168,7 +168,7 @@ public class LuceneIndexSearcherProviderTests
     [Test]
     public void Invalidate_RebuildsOnNextAcquire_AndDisposesOldGeneration()
     {
-        using var provider = new LuceneIndexSearcherProvider(Substitute.For<ILuceneIndexService>());
+        using var provider = new LuceneIndexSearcherProvider();
         var dir1 = CreateCommittedIndex();
         var dir2 = CreateCommittedIndex();
         int opens = 0;
@@ -191,7 +191,7 @@ public class LuceneIndexSearcherProviderTests
     [Test]
     public void Invalidate_WithActiveLease_DefersOldGenerationDisposal()
     {
-        using var provider = new LuceneIndexSearcherProvider(Substitute.For<ILuceneIndexService>());
+        using var provider = new LuceneIndexSearcherProvider();
         var dir = CreateCommittedIndex();
         var lease = provider.AcquireInternal("idx", () => NewCachedIndex(dir), withTaxonomy: false);
 
@@ -208,7 +208,7 @@ public class LuceneIndexSearcherProviderTests
     [Test]
     public void InvalidateAndWait_NoActiveLease_ReturnsImmediately()
     {
-        using var provider = new LuceneIndexSearcherProvider(Substitute.For<ILuceneIndexService>());
+        using var provider = new LuceneIndexSearcherProvider();
         var dir = CreateCommittedIndex();
 
         provider.AcquireInternal("idx", () => NewCachedIndex(dir), withTaxonomy: false).Dispose();
@@ -221,7 +221,7 @@ public class LuceneIndexSearcherProviderTests
     [Test]
     public void InvalidateAndWait_UncachedIndex_ReturnsTrue()
     {
-        using var provider = new LuceneIndexSearcherProvider(Substitute.For<ILuceneIndexService>());
+        using var provider = new LuceneIndexSearcherProvider();
 
         Assert.That(provider.InvalidateAndWait("never-opened", TimeSpan.Zero), Is.True);
     }
@@ -230,7 +230,7 @@ public class LuceneIndexSearcherProviderTests
     [Test]
     public void InvalidateAndWait_LeaseHeldPastTimeout_ReturnsFalse()
     {
-        using var provider = new LuceneIndexSearcherProvider(Substitute.For<ILuceneIndexService>());
+        using var provider = new LuceneIndexSearcherProvider();
         var dir = CreateCommittedIndex();
 
         // The lease is deliberately never released - the caller must not block indefinitely behind it.
@@ -246,7 +246,7 @@ public class LuceneIndexSearcherProviderTests
     [Test]
     public void InvalidateAndWait_LeaseReleasedConcurrently_UnblocksAndReportsRelease()
     {
-        using var provider = new LuceneIndexSearcherProvider(Substitute.For<ILuceneIndexService>());
+        using var provider = new LuceneIndexSearcherProvider();
         var dir = CreateCommittedIndex();
         var lease = provider.AcquireInternal("idx", () => NewCachedIndex(dir), withTaxonomy: false);
 
@@ -273,7 +273,7 @@ public class LuceneIndexSearcherProviderTests
     [Test]
     public void Dispose_RetiresAllCachedIndexes()
     {
-        var provider = new LuceneIndexSearcherProvider(Substitute.For<ILuceneIndexService>());
+        var provider = new LuceneIndexSearcherProvider();
         var dir = CreateCommittedIndex();
 
         provider.AcquireInternal("idx", () => NewCachedIndex(dir), withTaxonomy: false).Dispose();
@@ -286,7 +286,7 @@ public class LuceneIndexSearcherProviderTests
     [Test]
     public void AcquireInternal_AfterDispose_Throws()
     {
-        var provider = new LuceneIndexSearcherProvider(Substitute.For<ILuceneIndexService>());
+        var provider = new LuceneIndexSearcherProvider();
         provider.Dispose();
 
         Assert.Throws<ObjectDisposedException>(
@@ -297,7 +297,7 @@ public class LuceneIndexSearcherProviderTests
     [Test]
     public async Task ConcurrentAcquireReleaseWithInvalidate_NeverThrows_AndDisposesEveryGeneration()
     {
-        using var provider = new LuceneIndexSearcherProvider(Substitute.For<ILuceneIndexService>());
+        using var provider = new LuceneIndexSearcherProvider();
         var openedDirs = new ConcurrentBag<TrackingRamDirectory>();
 
         CachedIndex Factory()
@@ -345,7 +345,7 @@ public class LuceneIndexSearcherProviderTests
 
         provider.Dispose();
         Assert.That(openedDirs, Is.Not.Empty);
-        Assert.That(openedDirs, Has.All.Matches<TrackingRamDirectory>(d => d.IsDisposed),
+        Assert.That(openedDirs, Has.All.Matches<TrackingRamDirectory>(d => d is { IsDisposed: true }),
             "every opened generation should be disposed once retired and drained");
     }
 

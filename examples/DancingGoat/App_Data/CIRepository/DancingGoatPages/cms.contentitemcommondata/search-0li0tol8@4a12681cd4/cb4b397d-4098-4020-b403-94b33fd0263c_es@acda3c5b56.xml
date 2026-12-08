@@ -1,0 +1,70 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<cms.contentitemcommondata>
+  <ContentItemCommonDataAiProvenance>
+    <![CDATA[{"60b37ef3-d909-45d4-b5d1-fd27d9258396":{"AiProvenanceOrigin":"AiGenerated"},"ec3e6220-9a88-47be-8dfc-d8ebceaabe74":{"AiProvenanceOrigin":"AiGenerated"}}]]>
+  </ContentItemCommonDataAiProvenance>
+  <ContentItemCommonDataContentItemID>
+    <CodeName>Search-0li0tol8</CodeName>
+    <GUID>cb9e60da-12b2-4740-a1e9-37276e6d7aca</GUID>
+    <ObjectType>cms.contentitem</ObjectType>
+  </ContentItemCommonDataContentItemID>
+  <ContentItemCommonDataContentLanguageID>
+    <CodeName>es</CodeName>
+    <GUID>fc939370-8f94-4fc9-8cc4-bfdef6ab748c</GUID>
+    <ObjectType>cms.contentlanguage</ObjectType>
+  </ContentItemCommonDataContentLanguageID>
+  <ContentItemCommonDataFirstPublishedWhen>2026-11-16 16:24:19Z</ContentItemCommonDataFirstPublishedWhen>
+  <ContentItemCommonDataGUID>cb4b397d-4098-4020-b403-94b33fd0263c</ContentItemCommonDataGUID>
+  <ContentItemCommonDataIsLatest>True</ContentItemCommonDataIsLatest>
+  <ContentItemCommonDataLastPublishedWhen>2026-12-04 04:32:24Z</ContentItemCommonDataLastPublishedWhen>
+  <ContentItemCommonDataVersionStatus>2</ContentItemCommonDataVersionStatus>
+  <ContentItemCommonDataVisualBuilderTemplateConfiguration>
+<![CDATA[
+{
+  "identifier": "DancingGoat.SearchPage",
+  "properties": {
+    "indexNames": [
+      "DancingGoatGlobal"
+    ]
+  },
+  "fieldIdentifiers": {
+    "indexNames": "780b9490-26e2-48c6-a3f6-5750a011fef0"
+  }
+}
+]]>
+  </ContentItemCommonDataVisualBuilderTemplateConfiguration>
+  <ContentItemCommonDataVisualBuilderWidgets>
+<![CDATA[
+{
+  "editableAreas": [
+    {
+      "identifier": "top",
+      "sections": [
+        {
+          "identifier": "ebfde64c-2cab-45c6-bac4-03472946f812",
+          "type": "DancingGoat.SingleColumnSection",
+          "properties": {
+            "theme": null
+          },
+          "zones": [
+            {
+              "identifier": "135ecd2c-ebcb-497a-95bf-8bb026c6c7f2",
+              "widgets": []
+            }
+          ],
+          "fieldIdentifiers": {
+            "theme": "1b869f0c-9243-400b-8f8d-4dc817aa1ef2"
+          }
+        }
+      ]
+    }
+  ]
+}
+]]>
+  </ContentItemCommonDataVisualBuilderWidgets>
+  <SEOFieldsDescription>
+    <![CDATA[Busca cafés, accesorios de preparación y artículos de Dancing Goat.]]>
+  </SEOFieldsDescription>
+  <SEOFieldsNoIndex>True</SEOFieldsNoIndex>
+  <SEOFieldsTitle>Buscar - Dancing Goat</SEOFieldsTitle>
+</cms.contentitemcommondata>

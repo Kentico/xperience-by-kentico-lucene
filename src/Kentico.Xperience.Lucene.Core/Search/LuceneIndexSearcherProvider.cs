@@ -28,13 +28,9 @@ internal sealed class LuceneIndexSearcherProvider : IDisposable
     /// </summary>
     public static readonly TimeSpan ReaderReleaseTimeout = TimeSpan.FromSeconds(10);
 
-    private readonly ILuceneIndexService indexService;
     private readonly ConcurrentDictionary<string, CachedIndex> cache = new(StringComparer.OrdinalIgnoreCase);
-    private readonly object creationLock = new();
+    private readonly Lock creationLock = new();
     private bool disposed;
-
-
-    public LuceneIndexSearcherProvider(ILuceneIndexService indexService) => this.indexService = indexService;
 
 
     /// <summary>
@@ -44,7 +40,7 @@ internal sealed class LuceneIndexSearcherProvider : IDisposable
     /// <param name="index">The index to search.</param>
     /// <param name="withTaxonomy">When <see langword="true"/>, the lease also exposes a taxonomy reader for faceted search.</param>
     public SearcherLease Acquire(LuceneIndex index, bool withTaxonomy = false)
-        => AcquireInternal(index.IndexName, () => CachedIndex.Open(index, indexService), withTaxonomy);
+        => AcquireInternal(index.IndexName, () => CachedIndex.Open(index), withTaxonomy);
 
 
     /// <summary>
@@ -94,7 +90,7 @@ internal sealed class LuceneIndexSearcherProvider : IDisposable
 
         disposed = true;
 
-        foreach (var key in cache.Keys.ToArray())
+        foreach (string key in cache.Keys.ToArray())
         {
             if (cache.TryRemove(key, out var cached))
             {

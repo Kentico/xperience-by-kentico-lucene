@@ -1,0 +1,39 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<cms.contentitemcommondata>
+  <ContentItemCommonDataContentItemID>
+    <CodeName>BuscarEnIndiceEspanol-sv5qpeq6</CodeName>
+    <GUID>b2bfb1ac-3265-41a2-8a3b-a53272d104e9</GUID>
+    <ObjectType>cms.contentitem</ObjectType>
+  </ContentItemCommonDataContentItemID>
+  <ContentItemCommonDataContentLanguageID>
+    <CodeName>es</CodeName>
+    <GUID>fc939370-8f94-4fc9-8cc4-bfdef6ab748c</GUID>
+    <ObjectType>cms.contentlanguage</ObjectType>
+  </ContentItemCommonDataContentLanguageID>
+  <ContentItemCommonDataFirstPublishedWhen>2026-12-04 04:33:56Z</ContentItemCommonDataFirstPublishedWhen>
+  <ContentItemCommonDataGUID>956b85d1-e370-449b-b8da-dd0b40bf2373</ContentItemCommonDataGUID>
+  <ContentItemCommonDataIsLatest>True</ContentItemCommonDataIsLatest>
+  <ContentItemCommonDataLastPublishedWhen>2026-12-04 04:33:59Z</ContentItemCommonDataLastPublishedWhen>
+  <ContentItemCommonDataVersionStatus>2</ContentItemCommonDataVersionStatus>
+  <ContentItemCommonDataVisualBuilderTemplateConfiguration>
+<![CDATA[
+{
+  "identifier": "DancingGoat.SearchPage",
+  "properties": {
+    "indexNames": [
+      "SpanishPages"
+    ],
+    "includeAllLanguages": true
+  },
+  "fieldIdentifiers": {
+    "indexNames": "547209cd-e79e-4c41-88e4-c2af0dd751d3",
+    "includeAllLanguages": "3116650b-7d90-4590-995e-71f8552c8a7a"
+  }
+}
+]]>
+  </ContentItemCommonDataVisualBuilderTemplateConfiguration>
+  <ContentItemCommonDataVisualBuilderWidgets />
+  <SEOFieldsDescription />
+  <SEOFieldsNoIndex>True</SEOFieldsNoIndex>
+  <SEOFieldsTitle />
+</cms.contentitemcommondata>

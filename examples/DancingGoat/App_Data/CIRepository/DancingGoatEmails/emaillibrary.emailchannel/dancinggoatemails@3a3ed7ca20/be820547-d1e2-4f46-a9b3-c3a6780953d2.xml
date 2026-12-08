@@ -12,5 +12,5 @@
     <ObjectType>cms.contentlanguage</ObjectType>
   </EmailChannelPrimaryContentLanguageID>
   <EmailChannelSendingDomain>dancinggoat.ai</EmailChannelSendingDomain>
-  <EmailChannelServiceDomain>www.dancinggoat.ai</EmailChannelServiceDomain>
+  <EmailChannelServiceDomain>localhost:14536</EmailChannelServiceDomain>
 </emaillibrary.emailchannel>

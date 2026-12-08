@@ -1,0 +1,8 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<kenticolucene.luceneindexitem>
+  <LuceneIndexItemAnalyzerName>Standard</LuceneIndexItemAnalyzerName>
+  <LuceneIndexItemGuid>7a4afab1-b707-48e9-9f60-e24add4e6c1c</LuceneIndexItemGuid>
+  <LuceneIndexItemIndexName>DancingGoatGlobal</LuceneIndexItemIndexName>
+  <LuceneIndexItemRebuildHook>RD6QDL6KMlX6Mf1Z</LuceneIndexItemRebuildHook>
+  <LuceneIndexItemStrategyName>DancingGoatGlobalSearch</LuceneIndexItemStrategyName>
+</kenticolucene.luceneindexitem>

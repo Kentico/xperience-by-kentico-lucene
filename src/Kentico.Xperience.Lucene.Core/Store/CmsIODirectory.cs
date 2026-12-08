@@ -31,6 +31,9 @@ internal class CmsIODirectory : BaseDirectory
         new(BuildCodecNameLookup);
 
 
+    private readonly bool createIfMissing;
+
+
     /// <summary>
     /// Opens a directory at the specified path for input/output operations using the default lock factory.
     /// </summary>
@@ -46,10 +49,16 @@ internal class CmsIODirectory : BaseDirectory
     /// <param name="path">The path to the directory</param>
     /// <param name="lockFactory">The lock factory to use</param>
     /// <returns>A CmsIODirectory instance representing the opened directory at the specified path.</returns>
-    public static CmsIODirectory Open(string path, LockFactory lockFactory)
-    {
-        return new CmsIODirectory(path, lockFactory);
-    }
+    public static CmsIODirectory Open(string path, LockFactory lockFactory) => new(path, lockFactory);
+
+
+    /// <summary>
+    /// Opens a directory for reading without ever creating it. Readers must not create folders: a reader
+    /// resolving a generation path just before that generation is published (renamed) or moved to the trash
+    /// would otherwise recreate a stray folder at the old path, which later lookups mistake for index data.
+    /// </summary>
+    /// <param name="path">The path to the directory.</param>
+    internal static CmsIODirectory OpenForReading(string path) => new(path, NoOpLockFactory.Instance, createIfMissing: false);
 
 
     /// <summary>
@@ -58,16 +67,25 @@ internal class CmsIODirectory : BaseDirectory
     /// <param name="path">The path to the directory.</param>
     /// <param name="lockFactory">The lock factory to use for index locking.</param>
     public CmsIODirectory(string path, LockFactory lockFactory)
+        : this(path, lockFactory, createIfMissing: true)
+    {
+    }
+
+
+    private CmsIODirectory(string path, LockFactory lockFactory, bool createIfMissing)
         : base()
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(lockFactory);
 
         DirectoryPath = ResolvePath(path);
+        this.createIfMissing = createIfMissing;
 
         EnsureDirectoryExists();
 
+#pragma warning disable S1699 // BaseDirectory has no lock-factory constructor; initialize the caller-selected factory after base setup.
         SetLockFactory(lockFactory);
+#pragma warning restore S1699
     }
 
 
@@ -183,7 +201,7 @@ internal class CmsIODirectory : BaseDirectory
         // With Azure Blob Storage, writes are already durable once the stream is closed.
         // For local filesystem, we can optionally force a flush.
 
-        foreach (var name in names)
+        foreach (string name in names)
         {
             string filePath = GetFilePath(name);
             if (CmsFile.Exists(filePath))
@@ -207,10 +225,7 @@ internal class CmsIODirectory : BaseDirectory
     /// <summary>
     /// Closes the directory, releasing any resources.
     /// </summary>
-    protected override void Dispose(bool disposing)
-    {
-        IsOpen = false;
-    }
+    protected override void Dispose(bool disposing) => IsOpen = false;
 
 
     /// <summary>
@@ -256,11 +271,11 @@ internal class CmsIODirectory : BaseDirectory
 
 
     /// <summary>
-    /// Ensures the directory exists, creating it if necessary.
+    /// Ensures the directory exists, creating it if necessary (unless opened for reading only).
     /// </summary>
     private void EnsureDirectoryExists()
     {
-        if (!CmsDirectory.Exists(DirectoryPath))
+        if (createIfMissing && !CmsDirectory.Exists(DirectoryPath))
         {
             CmsDirectory.CreateDirectory(DirectoryPath);
         }
@@ -288,7 +303,7 @@ internal class CmsIODirectory : BaseDirectory
     internal static string RestoreCodecNameCase(string fileName)
     {
         var lookup = codecNameLookup.Value;
-        var parts = fileName.Split('_');
+        string[] parts = fileName.Split('_');
 
         for (int i = 0; i < parts.Length; i++)
         {
