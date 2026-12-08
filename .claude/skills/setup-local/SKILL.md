@@ -11,7 +11,10 @@ Claude.
 - Exact .NET 11 SDK in `global.json`, .NET 10 runtime/targets.
 - Supported Node 26 from the admin client/e2e `engines` declarations.
 - Existing SQL Server and Mailpit (SMTP localhost:1025, UI localhost:8025) by default.
-- Aspire CLI for orchestration, optional for direct site/client startup.
+- Aspire CLI for orchestration, optional for direct site/client startup. If
+  `aspire --version` fails, point the user to
+  [install the Aspire CLI](https://aspire.dev/get-started/install-cli/) (the `aspire`
+  MCP server needs it too) and use `dotnet run --project examples/DancingGoat` until then.
 
 Check service availability before starting anything. Do not start, replace or stop
 shared services without permission. Container-managed services are an explicit
@@ -74,7 +77,8 @@ non-AppSettings saves. A conflicting salt is rejected. Ordinary setup must leave
 Without Aspire: `npm start` in `src/Kentico.Xperience.Lucene.Admin/Client`,
 then `dotnet run --project examples/DancingGoat`.
 Development Proxy uses `kentico-xperience-integrations-lucene-admin` on port
-**3074**; CI uses embedded assets. Site: **http://localhost:14536**.
+**3074**; CI uses embedded assets. Site: **http://localhost:14536**. The client
+dev server uses HTTP by default; for HTTPS see "HTTPS" in `docs/Contributing-Setup.md`.
 Mailpit receives local system/channel emails; production settings are unchanged.
 
 Verify DB `Ready`, CI enabled, and health/search:

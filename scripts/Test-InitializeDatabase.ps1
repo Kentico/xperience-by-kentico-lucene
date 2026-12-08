@@ -37,6 +37,8 @@ function dotnet {
             if ($args -contains '--kxp-db-status') { return "{`"state`":`"$($global:luceneDatabaseTest.Status)`",`"databaseVersion`":`"31.10.0`"}" }
             if ($args -contains '--kxp-update' -and $global:luceneDatabaseTest.FailUpdate) { $global:LASTEXITCODE = 1; return }
             if ($args -contains '--kxp-ci-enable') { return '{"success":true,"message":"fixture CI enabled"}' }
+            # Log lines can follow the JSON result
+            if ($args -contains '--kxp-ci-disable') { return '{"success":true,"message":"fixture CI disabled"}', 'info: fixture log line' }
             return
         }
         default { throw "Unexpected mocked dotnet command: $($args[0])" }
@@ -92,6 +94,14 @@ try {
     Assert-Unchanged
     if ($script:state.Calls | Where-Object { $_ -like 'user-secrets*' }) { throw '-SaveTo None accessed secrets.' }
     if (-not ($script:state.Calls | Where-Object { $_ -like '*--kxp-ci-restore*' })) { throw 'CI objects were not restored.' }
+    if (-not ($script:state.Calls | Where-Object { $_ -like '*--kxp-ci-enable*' })) { throw 'CI was not enabled.' }
+
+    Reset-Fixture
+    & $initializer -SaveTo None -LicenseFile '' -NoContinuousIntegration | Out-Null
+    Assert-Unchanged
+    if (-not ($script:state.Calls | Where-Object { $_ -like '*--kxp-ci-restore*' })) { throw 'CI objects were not restored without CI.' }
+    if ($script:state.Calls | Where-Object { $_ -like '*--kxp-ci-enable*' }) { throw '-NoContinuousIntegration enabled CI.' }
+    if (-not ($script:state.Calls | Where-Object { $_ -like '*--kxp-ci-disable*' })) { throw '-NoContinuousIntegration did not disable CI.' }
 
     Reset-Fixture
     & $initializer -SaveTo UserSecrets -LicenseFile '' | Out-Null
@@ -126,7 +136,7 @@ try {
     $script:state.FailUpdate = $true
     Assert-Rejected { & $initializer -IfNotReady -SaveTo UserSecrets -LicenseFile '' } 'DancingGoat CLI failed'
     if ($script:state.Calls | Where-Object { $_ -like 'user-secrets set*' -or $_ -like 'user-secrets remove*' }) { throw 'Failed update modified secrets.' }
-    Write-Host 'Database initialization: 9 mocked safety cases passed; no services or secrets accessed.'
+    Write-Host 'Database initialization: 10 mocked safety cases passed; no services or secrets accessed.'
 }
 finally {
     Remove-Variable luceneDatabaseTest -Scope Global

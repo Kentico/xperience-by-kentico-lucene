@@ -8,6 +8,8 @@ Playwright tests cover the DancingGoat Lucene search experience and the Lucene a
 - Node.js 26 and Chromium (`npm run install:browsers`).
 - For local admin tests, start the admin client in Proxy mode with `npm start` in `src/Kentico.Xperience.Lucene.Admin/Client`. CI uses the embedded Release client.
 
+Tests have a three-minute timeout so administration readiness and sign-in waits can finish before the remaining steps.
+
 ## Run
 
 ```powershell
@@ -27,7 +29,7 @@ Before a commit, run `npm run typecheck`, `npm run lint`, and `npm run format:ch
 
 ## CI
 
-The `build_and_test` CI job runs static checks and the Release build/tests for every pull request. The `e2e` job needs the `XPERIENCE_LICENSE_KEY` secret and uses `scripts/Initialize-Database.ps1` to create the database and restore the sample's CI repository before running browser coverage. When the secret is unavailable, the job reports an explicit skip; this is not a runtime test pass.
+The `build_and_test` CI job runs static checks and the Release build/tests for every pull request. The `e2e` job needs the `XPERIENCE_LICENSE_KEY` secret (an Actions secret, and a Dependabot secret for Dependabot PRs; the Kentico organization manages both for its repositories) and uses `scripts/Initialize-Database.ps1 -NoContinuousIntegration` to create the database and restore the sample's CI repository, with Continuous Integration left off, before running browser coverage. When the secret is unavailable, the job reports an explicit skip; this is not a runtime test pass.
 
 ## Configuration
 

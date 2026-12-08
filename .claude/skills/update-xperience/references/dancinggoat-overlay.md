@@ -24,7 +24,9 @@ Keep public APIs, package graph, sample identities, and existing tests stable.
 | `LocalEnvironmentConfiguration.cs` | Repository-owned SMTP/options binding and configurable admin session, limited to Development and CI; production retains existing behavior. |
 | `Properties/launchSettings.json` | Existing site port 14536 and sample profile. |
 | `App_Data/CIRepository/` | Preserve **all existing objects** including Lucene index/path/channel/content-type settings, DancingGoatGlobal and es-only SpanishPages indexes, DancingGoatPages, article/product types, reusable product types, languages en/es, Standard analyzer, SearchPage and localized `/search` / `/es/buscar` pages and their template properties, es-only `/es/buscar-indice-espanol` page (SpanishPages, all languages) for language fallback tests, ArticleTopics and ArticlePageTopics, users and channel domains. Never hand-merge, regenerate or re-sign CI objects; use Xperience CLI/admin changes and review the stored result. |
-| `AGENTS.md`, `README.md`, `.npmrc`, `package.json`, tools and assets | Keep existing sample guidance/frontend behavior. Canonical shared design skill lives at root `.claude/skills/design-conventions`; no nested skill copies. |
+| `.npmrc` | Repository-only: `ignore-scripts=true` (chromedriver opt-in noted inside) and `min-release-age=3`. |
+| `AGENTS.md` | Lucene search, setup and MCP guidance; "Content changes" note that DancingGoat's own classes are generated without `CMSDevelopmentMode` and the library's object types live in `src/Kentico.Xperience.Lucene.Core/InfoModels`. |
+| `README.md`, `package.json`, tools and assets | Keep existing sample guidance/frontend behavior. Canonical shared design skill lives at root `.claude/skills/design-conventions`; no nested skill copies. |
 | `packages.lock.json` | Regenerate after dependency changes with the package manager. |
 
 Root-owned files, stripped from pristine samples by the update script:
@@ -33,6 +35,8 @@ Root-owned files, stripped from pristine samples by the update script:
 - `.config/dotnet-tools.json`: root manifest owns dbmanager (sample version) and retains AzureSignTool.
 - `.mcp.json`: root retains Docs, Management (pinned to sample version), and Aspire; preserve management port/secret.
 - Root `.claude/skills/design-conventions` supplies the DancingGoat guidance for both Copilot and Claude; its paths are relative to `examples/DancingGoat/`.
+
+`examples/Directory.Build.props` imports the root file, then undoes root settings the template code is not written for (nullable, documentation files, analyzers). A build error in unchanged template code usually means a root setting leaks in; undo it there.
 
 Outside the sample, preserve all three package projects, admin client identity
 `kentico-xperience-integrations-lucene-admin` / port 3074, and every existing NUnit

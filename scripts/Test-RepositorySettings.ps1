@@ -97,8 +97,12 @@ if ($ownerTeams.Count -eq 0 -or $null -eq $teams) {
     }
 }
 
-$outside = Invoke-GitHubApi "$api/collaborators?affiliation=outside"
-if ($null -eq $outside) {
+# Personal accounts have no teams or organization members: every collaborator is added directly
+$personal = $repo.owner.type -eq 'User'
+$outside = if (-not $personal) { Invoke-GitHubApi "$api/collaborators?affiliation=outside" }
+if ($personal) {
+    Add-Result 'No outside collaborators added directly' 'Pass' 'Not applicable: owned by a personal account'
+} elseif ($null -eq $outside) {
     Add-Result 'No outside collaborators added directly' 'Check in UI' 'Needs admin access'
 } elseif (@($outside).Count -gt 0) {
     Add-Result 'No outside collaborators added directly' 'Fail' ((@($outside) | ForEach-Object login) -join ', ')
@@ -111,15 +115,19 @@ Add-Result 'Automatically delete head branches' $(if ($repo.delete_branch_on_mer
 # Rulesets (.github/rulesets): the rules in effect on the default branch
 $branch = $repo.default_branch
 $rules = Invoke-GitHubApi "$api/rules/branches/$branch"
+$manifest = Get-Content (Join-Path $PSScriptRoot '../.config/template.json') -Raw | ConvertFrom-Json
+$family = if ($manifest.setup.family) { $manifest.setup.family } else { 'Kentico' }
 $types = @($rules | ForEach-Object type)
 $checks = @($rules | Where-Object type -eq 'required_status_checks' |
     ForEach-Object { $_.parameters.required_status_checks.context })
 $expected = @{
     'deletion'               = 'deletion blocked'
     'non_fast_forward'       = 'force pushes blocked'
+    'pull_request'           = 'pull request requirements'
     'required_status_checks' = 'required checks'
-    'merge_queue'            = 'merge queue'
 }
+$mustUseMergeQueue = $family -ne 'Community'
+if ($mustUseMergeQueue) { $expected['merge_queue'] = 'merge queue' }
 $missingRules = @($expected.Keys | Where-Object { $_ -notin $types } | ForEach-Object { $expected[$_] })
 $missingChecks = @('Build and Test', 'E2E Tests' | Where-Object { $_ -notin $checks })
 if ($null -eq $rules) {
@@ -128,8 +136,47 @@ if ($null -eq $rules) {
     $missingText = @($missingRules) + @($missingChecks | ForEach-Object { "check '$_'" })
     Add-Result "Rulesets imported ($branch)" 'Fail' "Missing: $($missingText -join ', ')"
 } else {
-    $method = ($rules | Where-Object type -eq 'merge_queue').parameters.merge_method
-    Add-Result "Rulesets imported ($branch)" 'Pass' "checks: $($checks -join ', '); merge queue: $method"
+    $mergeMethods = @($rules | Where-Object type -eq 'pull_request' |
+        ForEach-Object { $_.parameters.allowed_merge_methods } | Select-Object -First 1)
+    $expectedMergeMethods = if ($family -eq 'Community') { @('merge', 'squash', 'rebase') } else { @('squash') }
+    $methodsMatch = (@($mergeMethods | Sort-Object) -join ',') -eq (@($expectedMergeMethods | Sort-Object) -join ',')
+    $reviewRule = $rules | Where-Object type -eq 'pull_request' | Select-Object -First 1
+    $reviewExpected = $family -eq 'Kentico'
+    $reviewMatches = $reviewRule.parameters.require_code_owner_review -eq $reviewExpected -and
+        $reviewRule.parameters.require_last_push_approval -eq $reviewExpected -and
+        $reviewRule.parameters.required_review_thread_resolution -eq $reviewExpected -and
+        $reviewRule.parameters.required_approving_review_count -eq $(if ($reviewExpected) { 1 } else { 0 })
+    $copilotRequired = 'copilot_code_review' -in $types
+    $queue = $rules | Where-Object type -eq 'merge_queue' | Select-Object -First 1
+    $queueExpected = $mustUseMergeQueue -and $queue.parameters.merge_method -eq 'SQUASH'
+    if ($methodsMatch -and $reviewMatches -and $copilotRequired -eq $reviewExpected -and $queueExpected -eq $mustUseMergeQueue) {
+        $details = "checks: $($checks -join ', '); merge methods: $($mergeMethods -join ', ')"
+        if ($mustUseMergeQueue) { $details += '; merge queue: SQUASH' }
+        Add-Result "Rulesets imported ($branch)" 'Pass' $details
+    } else {
+        Add-Result "Rulesets imported ($branch)" 'Fail' 'Review, Copilot, merge method, or merge queue policy does not match the project family'
+    }
+}
+
+# Bypass must be pull-request-only: an "always" bypass lets admins push or force push to the branch
+$rulesetIds = @($rules | Where-Object ruleset_source_type -eq 'Repository' | ForEach-Object ruleset_id | Sort-Object -Unique)
+$unreadable = [System.Collections.Generic.List[object]]::new()
+$alwaysBypass = @(foreach ($id in $rulesetIds) {
+    $ruleset = Invoke-GitHubApi "$api/rulesets/$id"
+    # A failed lookup is unverified, not a pass
+    if ($null -eq $ruleset) { $unreadable.Add($id); continue }
+    if ($ruleset.bypass_actors | Where-Object bypass_mode -ne 'pull_request') { $ruleset.name }
+})
+if ($null -eq $rules) {
+    Add-Result "Ruleset bypass is pull request only ($branch)" 'Check in UI' 'Effective rules endpoint unavailable'
+} elseif ($rulesetIds.Count -eq 0) {
+    Add-Result "Ruleset bypass is pull request only ($branch)" 'Fail' 'No repository rulesets'
+} elseif ($unreadable.Count -gt 0) {
+    Add-Result "Ruleset bypass is pull request only ($branch)" 'Check in UI' "Could not read ruleset(s): $($unreadable -join ', ')"
+} elseif ($alwaysBypass.Count -gt 0) {
+    Add-Result "Ruleset bypass is pull request only ($branch)" 'Fail' "Bypass not limited to pull requests: $($alwaysBypass -join ', ')"
+} else {
+    Add-Result "Ruleset bypass is pull request only ($branch)" 'Pass' "$($rulesetIds.Count) ruleset(s)"
 }
 
 # The SBOM endpoint answers only while the dependency graph is on and has found manifests

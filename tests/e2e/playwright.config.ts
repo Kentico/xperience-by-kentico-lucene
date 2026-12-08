@@ -11,7 +11,8 @@ const isCi = !!process.env.CI;
 export default defineConfig({
   testDir: ".",
   testIgnore: ["node_modules/**"],
-  timeout: 150_000,
+  // Sign-in can spend 60 seconds waiting for the admin shell, plus form and test steps.
+  timeout: 3 * 60_000,
   fullyParallel: false,
   forbidOnly: isCi,
   retries: isCi ? 2 : 0,
