@@ -4,6 +4,70 @@ This library supports using Lucene.NET to index both unstructured and high struc
 
 Below are the steps to integrate the library into your solution.
 
+## Package dependencies and Xperience versions
+
+The library packages declare a _minimum_ Xperience version (for example `Kentico.Xperience.Admin >= 31.6.0`), not an exact version. You can use them with any newer Xperience release.
+
+However, Xperience's own packages depend on each other with _exact_ versions. For example, `Kentico.Xperience.Admin 31.6.0` requires `Kentico.Xperience.WebApp` exactly `[31.6.0]`.
+
+If a project references `Kentico.Xperience.Lucene` and a newer `Kentico.Xperience.WebApp`, but not `Kentico.Xperience.Admin`, the build reports a warning like:
+
+```text
+warning NU1608: Detected package version outside of dependency constraint:
+Kentico.Xperience.Admin 31.6.0 requires Kentico.Xperience.WebApp (= 31.6.0) but version Kentico.Xperience.WebApp 31.10.0 was resolved.
+```
+
+This usually happens in a class library (for example a `Core` project that contains your indexing strategy) rather than the web application, which normally references `Kentico.Xperience.Admin` already.
+
+NuGet resolves the versions like this:
+
+1. **Lowest applicable version** - a transitive dependency with a minimum version resolves to the lowest version that satisfies it, so `Kentico.Xperience.Admin >= 31.6.0` resolves to `31.6.0`.
+2. **Direct dependency wins** - a version referenced directly by the project overrides transitive requirements, so `Kentico.Xperience.WebApp` stays at `31.10.0` and violates `Kentico.Xperience.Admin`'s exact `[31.6.0]` requirement.
+
+```mermaid
+flowchart TD
+    subgraph Problem["Project without a direct Admin reference (NU1608)"]
+        C1["MySite.Core.csproj"]
+        L1["Kentico.Xperience.Lucene 16.0.0"]
+        LA1["Kentico.Xperience.Lucene.Admin 16.0.0"]
+        A1["Kentico.Xperience.Admin<br/>resolved: 31.6.0"]
+        W1["Kentico.Xperience.WebApp<br/>resolved: 31.10.0"]
+
+        C1 -- "direct: 31.10.0" --> W1
+        C1 -- "direct: 16.0.0" --> L1
+        L1 -- "≥ 16.0.0" --> LA1
+        LA1 -- "≥ 31.6.0<br/>(lowest applicable → 31.6.0)" --> A1
+        A1 -. "exactly [31.6.0]<br/>(direct dependency wins → 31.10.0)<br/>⚠ NU1608" .-> W1
+    end
+
+    subgraph Fix["Project with a direct Admin reference"]
+        C2["MySite.Core.csproj"]
+        L2["Kentico.Xperience.Lucene 16.0.0"]
+        LA2["Kentico.Xperience.Lucene.Admin 16.0.0"]
+        A2["Kentico.Xperience.Admin<br/>resolved: 31.10.0"]
+        W2["Kentico.Xperience.WebApp<br/>resolved: 31.10.0"]
+
+        C2 -- "direct: 31.10.0" --> W2
+        C2 -- "direct: 31.10.0" --> A2
+        C2 -- "direct: 16.0.0" --> L2
+        L2 -- "≥ 16.0.0" --> LA2
+        LA2 -- "≥ 31.6.0<br/>(satisfied by 31.10.0)" --> A2
+        A2 -- "exactly [31.10.0] ✓" --> W2
+    end
+```
+
+To resolve the warning, use one of these options:
+
+- In class libraries that only index or search content, reference `Kentico.Xperience.Lucene.Core` instead of `Kentico.Xperience.Lucene`. It depends only on `Kentico.Xperience.Core`, not `Kentico.Xperience.Admin`.
+- Reference `Kentico.Xperience.Admin` directly, at the same version as your other Xperience packages, in every project that references `Kentico.Xperience.Lucene`.
+- If you use [Central Package Management](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management), enable [transitive pinning](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management#transitive-pinning) so the central `Kentico.Xperience.Admin` version also applies to transitive references:
+
+  ```xml
+  <PropertyGroup>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  ```
+
 ## Create a custom Indexing Strategy
 
 See [Custom index strategy](Custom-index-strategy.md)
