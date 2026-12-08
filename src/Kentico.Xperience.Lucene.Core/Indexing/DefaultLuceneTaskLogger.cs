@@ -67,6 +67,11 @@ internal class DefaultLuceneTaskLogger : ILuceneTaskLogger
             {
                 foreach (var item in toReindex)
                 {
+                    if (!IsIndexedByIndex(item, luceneIndex.IndexName, eventName))
+                    {
+                        continue;
+                    }
+
                     if (taskType == LuceneTaskType.DELETE)
                     {
                         LogIndexTaskInternal(item, LuceneTaskType.DELETE, luceneIndex.IndexName);
@@ -139,7 +144,7 @@ internal class DefaultLuceneTaskLogger : ILuceneTaskLogger
     }
 
     /// <inheritdoc />
-    public void LogIndexTask(LuceneQueueItem task)
+    public virtual void LogIndexTask(LuceneQueueItem task)
     {
         try
         {
@@ -170,6 +175,11 @@ internal class DefaultLuceneTaskLogger : ILuceneTaskLogger
             {
                 foreach (var item in toReindex)
                 {
+                    if (!IsIndexedByIndex(item, luceneIndex.IndexName, eventName))
+                    {
+                        continue;
+                    }
+
                     if (taskType == LuceneTaskType.DELETE)
                     {
                         LogIndexTaskInternal(item, LuceneTaskType.DELETE, luceneIndex.IndexName);
@@ -187,6 +197,13 @@ internal class DefaultLuceneTaskLogger : ILuceneTaskLogger
             }
         }
     }
+
+    private bool IsIndexedByIndex(IIndexEventItemModel item, string indexName, string eventName) => item switch
+    {
+        IndexEventWebPageItemModel page => page.IsIndexedByIndex(eventLogService, indexManager, indexName, eventName),
+        IndexEventReusableItemModel reusable => reusable.IsIndexedByIndex(eventLogService, indexManager, indexName, eventName),
+        _ => true
+    };
 
     private static LuceneTaskType GetTaskType(string eventName)
     {
