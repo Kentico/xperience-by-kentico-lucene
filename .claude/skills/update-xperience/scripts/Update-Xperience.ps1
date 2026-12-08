@@ -122,7 +122,9 @@ function New-Pristine($templateVersion, $name) {
     # 104: the skipped "dotnet tool restore" post action; the project is still created
     Invoke-Native { dotnet new kentico-xperience-sample-mvc -n DancingGoat -o $dg --no-restore --allow-scripts No --no-update-check --debug:custom-hive $hive } -AllowedExitCodes 0, 104
     $admin = Join-Path $work "$name-admin"
-    Invoke-Native { dotnet new kentico-xperience-admin-sample -n Admin -o $admin --no-restore --no-update-check --debug:custom-hive $hive }
+    # dotnet new accepts --allow-scripts only for templates with script post actions; the admin sample dropped them in 31.11.0
+    $allowScripts = if ((dotnet new kentico-xperience-admin-sample -h --debug:custom-hive $hive 2>&1) -match '--allow-scripts') { '--allow-scripts', 'No' } else { @() }
+    Invoke-Native { dotnet new kentico-xperience-admin-sample -n Admin -o $admin --no-restore @allowScripts --no-update-check --debug:custom-hive $hive }
     return @{ DancingGoat = $dg; Admin = $admin }
 }
 
@@ -287,8 +289,21 @@ if ($updateLibraries) {
                 if (-not $block.Success) { continue }
                 $updated = $block.Value
                 foreach ($dep in $sample.$section.PSObject.Properties) {
-                    $pattern = "(`"$([regex]::Escape($dep.Name))`":\s*`")[^`"]+(`")"
-                    $updated = $updated -replace $pattern, "`${1}$($dep.Value)`${2}"
+                    $pattern = "(`"$([regex]::Escape($dep.Name))`":\s*`")([^`"]+)(`")"
+                    $updated = [regex]::Replace($updated, $pattern, {
+                            param($m)
+                            # @kentico/* follow the target exactly; other packages only move up, so newer
+                            # versions from Dependabot are not lowered to the sample's
+                            $keep = $false
+                            if ($dep.Name -notlike '@kentico/*') {
+                                $current = $null; $sampleVersion = $null
+                                if ([System.Management.Automation.SemanticVersion]::TryParse($m.Groups[2].Value.TrimStart('^', '~'), [ref]$current) -and
+                                    [System.Management.Automation.SemanticVersion]::TryParse($dep.Value.TrimStart('^', '~'), [ref]$sampleVersion)) {
+                                    $keep = $current -ge $sampleVersion
+                                }
+                            }
+                            if ($keep) { $m.Value } else { $m.Groups[1].Value + $dep.Value + $m.Groups[3].Value }
+                        })
                 }
                 $text = $text.Remove($block.Index, $block.Length).Insert($block.Index, $updated)
             }

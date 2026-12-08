@@ -47,8 +47,9 @@ Run every later template command as `git -C $tmpl ...`. Done when `git -C $tmpl 
 
 Use the manifest's pinned commit as the comparison baseline:
 
-1. Verify `commit` exists in the template and corresponds to the recorded release/source.
-2. If no commit is recorded, use the adoption inventory and inspect the candidate release's full relevant file set. `Find-TemplateBaseline.ps1` may rank candidates for review only; similarity is not proof of a historical baseline. Record the chosen reviewed source commit and uncertainty in `provenance`.
+1. Verify `commit` exists in the template (`git -C $tmpl cat-file -e "<commit>^{commit}"`) and corresponds to the recorded release/source.
+2. If no commit is recorded but `version` is still a template tag, use its commit (`git -C $tmpl rev-list -n 1 <version>`). Changes after that release already here are skipped in step 7.
+3. Otherwise use the adoption inventory and inspect the candidate release's full relevant file set. `Find-TemplateBaseline.ps1` may rank candidates for review only; similarity is not proof of a historical baseline. Record the chosen reviewed source commit and uncertainty in `provenance`.
 
 Done when the comparison source is verified and recorded.
 

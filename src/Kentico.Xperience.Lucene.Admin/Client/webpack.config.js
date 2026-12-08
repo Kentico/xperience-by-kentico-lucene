@@ -5,7 +5,14 @@ const spawn = require("child_process").spawn;
 
 const baseWebpackConfig = require("@kentico/xperience-webpack-config");
 
-const { cert, key } = getDotnetCertPaths();
+/**
+ * Dev server scheme: HTTP by default, HTTPS (with the ASP.NET Core dev certificate) when
+ * ADMIN_CLIENT_HTTPS is "true". It must match the Proxy entry in
+ * examples/DancingGoat/appsettings.Development.json (CMSAdminClientModuleSettings "UseSSL"),
+ * which must be true when DancingGoat runs over HTTPS (for example, for OAuth sign-in).
+ * An environment variable, so `aspire run` sets it from "UseSSL" and the setting has one source.
+ */
+const useHttps = process.env.ADMIN_CLIENT_HTTPS === "true";
 
 module.exports = (opts, argv) => {
   const baseConfig = (webpackConfigEnv, argv) => {
@@ -19,14 +26,19 @@ module.exports = (opts, argv) => {
     });
   };
 
+  // Production builds and HTTP dev servers need no certificate
+  if (argv.mode === "production" || !useHttps) {
+    return buildConfig(baseConfig, opts, argv);
+  }
+
+  const certPaths = getDotnetCertPaths();
+  const { cert, key } = certPaths;
+
   return new Promise((resolve) => {
-    // Skip cert/key creation for prod builds or if the cert/key exist
+    // Skip cert/key creation if the cert/key exist
     // See: https://github.com/dotnet/aspnetcore/issues/58330#issuecomment-2423338006
-    if (
-      argv.mode === "production" ||
-      (fs.existsSync(cert) && fs.existsSync(key))
-    ) {
-      resolve(buildConfig(baseConfig, opts, argv));
+    if (fs.existsSync(cert) && fs.existsSync(key)) {
+      resolve(buildConfig(baseConfig, opts, argv, certPaths));
 
       return;
     }
@@ -45,7 +57,7 @@ module.exports = (opts, argv) => {
       ],
       { stdio: "inherit" },
     ).on("exit", (code) => {
-      resolve(buildConfig(baseConfig, opts, argv));
+      resolve(buildConfig(baseConfig, opts, argv, certPaths));
       if (code) {
         process.exit(code);
       }
@@ -53,7 +65,7 @@ module.exports = (opts, argv) => {
   });
 };
 
-function buildConfig(baseConfig, opts, argv) {
+function buildConfig(baseConfig, opts, argv, certPaths) {
   const projectConfig = {
     devtool: argv.mode === "production" ? false : "inline-source-map",
     module: {
@@ -79,13 +91,12 @@ function buildConfig(baseConfig, opts, argv) {
     // Must match CMSAdminClientModuleSettings in examples/DancingGoat/appsettings.Development.json
     devServer: {
       port: 3074,
-      server: {
-        type: "http",
-        options: {
-          key,
-          cert,
-        },
-      },
+      server: certPaths
+        ? {
+            type: "https",
+            options: { key: certPaths.key, cert: certPaths.cert },
+          }
+        : { type: "http" },
     },
   };
 

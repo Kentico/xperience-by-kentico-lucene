@@ -18,7 +18,9 @@ var repositoryRoot = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..
 var dancingGoat = builder.AddDotnetProject("dancinggoat", Path.Combine(repositoryRoot, "examples", "DancingGoat", "DancingGoat.csproj"))
     .WithUrls(context =>
     {
-        if (context.Urls.FirstOrDefault(url => url.Endpoint?.EndpointName == "http") is { } site)
+        // HTTPS when DancingGoat's launch profile has an https URL (see "HTTPS" in docs/Contributing-Setup.md)
+        if ((context.Urls.FirstOrDefault(url => url.Endpoint?.EndpointName == "https")
+            ?? context.Urls.FirstOrDefault(url => url.Endpoint?.EndpointName == "http")) is { } site)
         {
             site.DisplayText = "Live site";
             context.Urls.Add(new() { Url = $"{site.Url.TrimEnd('/')}/admin", DisplayText = "Administration", Endpoint = site.Endpoint });
@@ -81,17 +83,27 @@ if (!builder.Configuration.GetValue("Sql:UseExistingServer", true))
         .WaitForCompletion(databaseInit);
 }
 
-var adminClientPort = new ConfigurationBuilder()
+// Admin client webpack dev server (DancingGoat's Development settings use Proxy mode). Its port and
+// scheme are the Proxy entry's in DancingGoat's appsettings.Development.json: "Port" (webpack.config.js
+// devServer.port matches) and "UseSSL" (true: HTTPS with the ASP.NET Core dev certificate, through
+// ADMIN_CLIENT_HTTPS; needed when DancingGoat runs over HTTPS).
+var adminClientSettings = new ConfigurationBuilder()
     .AddJsonFile(Path.Combine(repositoryRoot, "examples", "DancingGoat", "appsettings.Development.json"))
     .Build()
     .GetSection("CMSAdminClientModuleSettings")
-    .GetSection("kentico-xperience-integrations-lucene-admin")
-    .GetValue<int>("Port");
+    .GetSection("kentico-xperience-integrations-lucene-admin");
+var adminClientPort = adminClientSettings.GetValue<int>("Port");
+var adminClientHttps = adminClientSettings.GetValue<bool>("UseSSL");
 
 var adminClient = builder.AddJavaScriptApp("admin-client", Path.Combine(repositoryRoot, "src", "Kentico.Xperience.Lucene.Admin", "Client"), "start")
     .WithNpm(install: true)
-    .WithHttpEndpoint(port: adminClientPort, isProxied: false)
-    .WithHttpHealthCheck("/entry.js");
+    .WithEnvironment("ADMIN_CLIENT_HTTPS", adminClientHttps ? "true" : "false");
+
+// webpack-dev-server owns the port, so no Aspire proxy. It serves /entry.js once the bundle is built.
+// The HTTPS health check needs the trusted dev certificate (dotnet dev-certs https --trust).
+adminClient = adminClientHttps
+    ? adminClient.WithHttpsEndpoint(port: adminClientPort, isProxied: false).WithHttpHealthCheck("/entry.js", endpointName: "https")
+    : adminClient.WithHttpEndpoint(port: adminClientPort, isProxied: false).WithHttpHealthCheck("/entry.js");
 
 dancingGoat.WaitFor(adminClient);
 
