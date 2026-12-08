@@ -5,4 +5,5 @@
   <LuceneIndexItemIndexName>SpanishPages</LuceneIndexItemIndexName>
   <LuceneIndexItemRebuildHook>RD6QDL6KMlX6Mf1Z</LuceneIndexItemRebuildHook>
   <LuceneIndexItemStrategyName>DancingGoatGlobalSearch</LuceneIndexItemStrategyName>
+  <LuceneIndexItemUseLanguageFallbacks>False</LuceneIndexItemUseLanguageFallbacks>
 </kenticolucene.luceneindexitem>
