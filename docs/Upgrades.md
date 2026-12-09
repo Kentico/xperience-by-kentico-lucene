@@ -1,5 +1,11 @@
 # Upgrades
 
+## 15.x -> 16.0.0
+
+- Related items from `FindItemsToReindex` are now filtered by the index config, the same rules a rebuild uses.
+- Hand-built `IndexEventWebPageItemModel` instances need matching channel, language, tree path and content type names. Hand-built `IndexEventReusableItemModel` instances need a matching content type and language. Other items are skipped without a log message.
+- Rebuild indexes that use a custom strategy after upgrading. Items it added to the wrong index are no longer updated or removed by events.
+
 ## 12.5.0 -> 13.0.1
 
 The core custom module tables have been updated to add multi-channel search support.
