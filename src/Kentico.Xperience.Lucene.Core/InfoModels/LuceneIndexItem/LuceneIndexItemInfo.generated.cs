@@ -86,17 +86,6 @@ namespace Kentico.Xperience.Lucene.Core
 
 
         /// <summary>
-        /// Lucene index item use language fallbacks.
-        /// </summary>
-        [DatabaseField]
-        public virtual bool LuceneIndexItemUseLanguageFallbacks
-        {
-            get => ValidationHelper.GetBoolean(GetValue(nameof(LuceneIndexItemUseLanguageFallbacks)), true);
-            set => SetValue(nameof(LuceneIndexItemUseLanguageFallbacks), value);
-        }
-
-
-        /// <summary>
         /// Lucene index item rebuild hook.
         /// </summary>
         [DatabaseField]
@@ -104,6 +93,17 @@ namespace Kentico.Xperience.Lucene.Core
         {
             get => ValidationHelper.GetString(GetValue(nameof(LuceneIndexItemRebuildHook)), String.Empty);
             set => SetValue(nameof(LuceneIndexItemRebuildHook), value, String.Empty);
+        }
+
+
+        /// <summary>
+        /// Lucene index item use language fallbacks.
+        /// </summary>
+        [DatabaseField]
+        public virtual bool LuceneIndexItemUseLanguageFallbacks
+        {
+            get => ValidationHelper.GetBoolean(GetValue(nameof(LuceneIndexItemUseLanguageFallbacks)), true);
+            set => SetValue(nameof(LuceneIndexItemUseLanguageFallbacks), value);
         }
 
 
