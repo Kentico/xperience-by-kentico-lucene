@@ -115,7 +115,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
                 var upsertData = new List<Document>();
                 foreach (var queueItem in updateTasks)
                 {
-                    var document = await GetDocument(queueItem);
+                    var document = await GetDocument(queueItem, cancellationToken);
                     if (document is not null)
                     {
                         upsertData.Add(document);
@@ -156,13 +156,14 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     private static IEnumerable<string?> GetIdsToDelete(IEnumerable<LuceneQueueItem> deleteTasks) => deleteTasks.Select(queueItem => queueItem.ItemToIndex.ItemGuid.ToString());
 
     /// <inheritdoc/>
-    public async Task<Document?> GetDocument(LuceneQueueItem queueItem)
+    public async Task<Document?> GetDocument(LuceneQueueItem queueItem, CancellationToken cancellationToken)
     {
         var luceneIndex = indexManager.GetRequiredIndex(queueItem.IndexName);
 
         var strategy = serviceProvider.GetRequiredStrategy(luceneIndex);
 
-        var data = await strategy.MapToLuceneDocumentOrNull(queueItem.ItemToIndex);
+        var context = new LuceneDocumentMappingContext { IndexName = queueItem.IndexName };
+        var data = await strategy.MapToLuceneDocumentOrNull(queueItem.ItemToIndex, context, cancellationToken);
 
         if (data is null)
         {
