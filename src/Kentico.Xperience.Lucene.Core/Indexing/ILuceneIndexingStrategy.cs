@@ -24,7 +24,7 @@ public interface ILuceneIndexingStrategy
     /// Triggered by modifications to a web page item, which is provided to determine what other items should be included for indexing
     /// </summary>
     /// <param name="changedItem">The web page item that was modified</param>
-    /// <returns>Items that should be passed to <see cref="MapToLuceneDocumentOrNull"/> for indexing</returns>
+    /// <returns>Items that should be passed to <see cref="MapToLuceneDocumentOrNull"/> for indexing. Items the index's configuration does not include are skipped.</returns>
     public Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventWebPageItemModel changedItem);
 
 
@@ -32,6 +32,6 @@ public interface ILuceneIndexingStrategy
     /// Triggered by modifications to a reusable content item, which is provided to determine what other items should be included for indexing 
     /// </summary>
     /// <param name="changedItem">The reusable content item that was modified</param>
-    /// <returns>Items that should be passed to <see cref="MapToLuceneDocumentOrNull"/> for indexing</returns>
+    /// <returns>Items that should be passed to <see cref="MapToLuceneDocumentOrNull"/> for indexing. Items the index's configuration does not include are skipped.</returns>
     public Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem);
 }
