@@ -27,6 +27,11 @@ public sealed class LuceneIndexModel
     public IEnumerable<string> LanguageNames { get; set; } = Enumerable.Empty<string>();
 
 
+    /// <summary>
+    /// Whether indexing queries use the configured language fallbacks. Defaults to true.
+    /// </summary>
+    public bool UseLanguageFallbacks { get; set; } = true;
+
 
     /// <summary>
     /// The name if the selected <see cref="ILuceneIndexingStrategy"/>.
@@ -88,6 +93,7 @@ public sealed class LuceneIndexModel
         RebuildHook = index.LuceneIndexItemRebuildHook;
         StrategyName = index.LuceneIndexItemStrategyName;
         AnalyzerName = index.LuceneIndexItemAnalyzerName;
+        UseLanguageFallbacks = index.LuceneIndexItemUseLanguageFallbacks;
         LanguageNames = indexLanguages
             .Where(l => l.LuceneIndexLanguageItemIndexItemId == index.LuceneIndexItemId)
             .Select(l => l.LuceneIndexLanguageItemName)
