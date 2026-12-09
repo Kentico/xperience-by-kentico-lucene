@@ -18,20 +18,20 @@ internal static class IndexedItemModelExtensions
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(luceneIndex);
 
-        if (!luceneIndex.ChannelConfigurations.Any(x => string.Equals(item.WebsiteChannelName, x.WebsiteChannelName)))
+        if (!luceneIndex.ChannelConfigurations.Any(x => string.Equals(item.WebsiteChannelName, x.WebsiteChannelName, StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }
 
-        if (!luceneIndex.LanguageNames.Exists(x => string.Equals(x, item.LanguageName)))
+        if (!luceneIndex.LanguageNames.Exists(x => string.Equals(x, item.LanguageName, StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }
 
         return luceneIndex.ChannelConfigurations.Any(channel => channel.IncludedPaths.Any(path =>
         {
-            bool matchesContentType = path.ContentTypes.Exists(x => string.Equals(x.ContentTypeName, item.ContentTypeName));
-            bool matchesChannel = string.Equals(channel.WebsiteChannelName, item.WebsiteChannelName);
+            bool matchesContentType = path.ContentTypes.Exists(x => string.Equals(x.ContentTypeName, item.ContentTypeName, StringComparison.OrdinalIgnoreCase));
+            bool matchesChannel = string.Equals(channel.WebsiteChannelName, item.WebsiteChannelName, StringComparison.OrdinalIgnoreCase);
 
             if (!matchesContentType || !matchesChannel)
             {
@@ -69,7 +69,7 @@ internal static class IndexedItemModelExtensions
             return false;
         }
 
-        if (luceneIndex.LanguageNames.Exists(x => string.Equals(x, item.LanguageName)))
+        if (luceneIndex.LanguageNames.Exists(x => string.Equals(x, item.LanguageName, StringComparison.OrdinalIgnoreCase)))
         {
             return true;
         }

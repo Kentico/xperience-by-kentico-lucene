@@ -110,6 +110,44 @@ public class DefaultLuceneTaskLoggerTests : IsolatedContainerUnitTests
     }
 
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task RelatedItems_MatchConfigurationIgnoringCase(bool reusableEvent)
+    {
+        var index = CreateIndex("IndexA", "ChannelA", "TypeA");
+        var manager = Substitute.For<ILuceneIndexManager>();
+        manager.GetAllIndices().Returns([index]);
+
+        var page = Page("CHANNELA");
+        page.LanguageName = "EN";
+        page.ContentTypeName = "POST";
+        page.WebPageItemTreePath = "/POSTS";
+        var reusable = Reusable("typea");
+        reusable.LanguageName = "EN";
+        var otherLanguage = Page("channela");
+        otherLanguage.LanguageName = "FR";
+        IIndexEventItemModel[] related = [page, reusable, otherLanguage];
+
+        var strategy = Substitute.For<ILuceneIndexingStrategy>();
+        strategy.FindItemsToReindex(Arg.Any<IndexEventReusableItemModel>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
+        strategy.FindItemsToReindex(Arg.Any<IndexEventWebPageItemModel>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(DefaultLuceneIndexingStrategy)).Returns(strategy);
+        var logger = new RecordingTaskLogger(services, manager);
+
+        if (reusableEvent)
+        {
+            await logger.HandleReusableItemEvent(Reusable("Author"), ContentItemEvents.Publish.Name);
+        }
+        else
+        {
+            await logger.HandleEvent(Page("Shared"), WebPageEvents.Publish.Name);
+        }
+
+        Assert.That(logger.Tasks.Select(t => t.ItemToIndex), Is.EquivalentTo(new IIndexEventItemModel[] { page, reusable }));
+    }
+
+
     private static LuceneIndex CreateIndex(string name, string channel, string reusableType)
     {
         LuceneIndexIncludedPath path = new("/posts")

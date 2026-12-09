@@ -235,7 +235,7 @@ Items returned from either `FindItemsToReindex` method are passed to `Task<Docum
 - Web page items must match one of the index's channels, languages, included paths and the content types selected for that path.
 - Reusable content items must match one of the index's included reusable content types and languages.
 
-Other items are skipped, so a strategy shared by several indexes can return related items from any channel without them leaking into indexes that don't include them. Skipped items are not logged. Channel, language and web page content type names are compared case-sensitively, so build `IndexEventWebPageItemModel` instances with the exact code names used in the index configuration.
+Other items are skipped, so a strategy shared by several indexes can return related items from any channel without them leaking into indexes that don't include them. Skipped items are not logged.
 
 ```csharp
 public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
