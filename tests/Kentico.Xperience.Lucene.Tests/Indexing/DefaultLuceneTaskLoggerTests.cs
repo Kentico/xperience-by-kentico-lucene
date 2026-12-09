@@ -32,8 +32,6 @@ public class DefaultLuceneTaskLoggerTests : IsolatedContainerUnitTests
         var indexB = CreateIndex("IndexB", "ChannelB", "TypeB");
         var manager = Substitute.For<ILuceneIndexManager>();
         manager.GetAllIndices().Returns([indexA, indexB]);
-        manager.GetIndex("IndexA").Returns(indexA);
-        manager.GetIndex("IndexB").Returns(indexB);
 
         var pageA = Page("ChannelA");
         var pageB = Page("ChannelB");
@@ -67,6 +65,7 @@ public class DefaultLuceneTaskLoggerTests : IsolatedContainerUnitTests
             Assert.That(logger.Tasks.Where(t => t.IndexName == "IndexA").Select(t => t.ItemToIndex), Is.EquivalentTo(new IIndexEventItemModel[] { pageA, reusableA }));
             Assert.That(logger.Tasks.Where(t => t.IndexName == "IndexB").Select(t => t.ItemToIndex), Is.EquivalentTo(new IIndexEventItemModel[] { pageB, reusableB }));
             Assert.That(logger.Tasks.Select(t => t.TaskType), Is.All.EqualTo(LuceneTaskType.UPDATE));
+            manager.DidNotReceive().GetIndex(Arg.Any<string>());
         });
     }
 
@@ -78,7 +77,6 @@ public class DefaultLuceneTaskLoggerTests : IsolatedContainerUnitTests
         var index = CreateIndex("IndexA", "ChannelA", "TypeA");
         var manager = Substitute.For<ILuceneIndexManager>();
         manager.GetAllIndices().Returns([index]);
-        manager.GetIndex("IndexA").Returns(index);
         var matching = Page("ChannelA");
         var excluded = Page("ChannelB");
         IIndexEventItemModel[] related = [matching, excluded];
@@ -107,6 +105,7 @@ public class DefaultLuceneTaskLoggerTests : IsolatedContainerUnitTests
         {
             Assert.That(logger.Tasks.Select(t => t.ItemToIndex), Is.EquivalentTo(new[] { changed, matching }));
             Assert.That(logger.Tasks.Select(t => t.TaskType), Is.All.EqualTo(LuceneTaskType.DELETE));
+            manager.DidNotReceive().GetIndex(Arg.Any<string>());
         });
     }
 

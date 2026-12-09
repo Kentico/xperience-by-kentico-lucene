@@ -1,5 +1,4 @@
 ﻿using CMS.ContentEngine.Internal;
-using CMS.Core;
 
 namespace Kentico.Xperience.Lucene.Core.Indexing;
 
@@ -9,32 +8,15 @@ namespace Kentico.Xperience.Lucene.Core.Indexing;
 internal static class IndexedItemModelExtensions
 {
     /// <summary>
-    /// Returns true if the node is included in the Lucene index based on the index's defined paths
+    /// Returns true if the index's channels, languages, included paths and content types include the web page item.
     /// </summary>
-    /// <remarks>Logs an error if the search model cannot be found.</remarks>
-    /// <param name="item">The node to check for indexing.</param>
-    /// <param name="log"></param>
-    /// <param name="indexName">The Lucene index code name.</param>
-    /// <param name="eventName"></param>
-    /// <param name="indexManager"></param>
+    /// <param name="item">The web page item to check.</param>
+    /// <param name="luceneIndex">The index whose configuration is checked.</param>
     /// <exception cref="ArgumentNullException" />
-    public static bool IsIndexedByIndex(this IndexEventWebPageItemModel item, IEventLogService log, ILuceneIndexManager indexManager, string indexName, string eventName)
+    public static bool IsIndexedByIndex(this IndexEventWebPageItemModel item, LuceneIndex luceneIndex)
     {
-        if (string.IsNullOrWhiteSpace(indexName))
-        {
-            throw new ArgumentNullException(nameof(indexName));
-        }
-        if (item is null)
-        {
-            throw new ArgumentNullException(nameof(item));
-        }
-
-        var luceneIndex = indexManager.GetIndex(indexName);
-        if (luceneIndex is null)
-        {
-            log.LogError(nameof(IndexedItemModelExtensions), nameof(IsIndexedByIndex), $"Error loading registered Lucene index '{indexName}' for event [{eventName}].");
-            return false;
-        }
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(luceneIndex);
 
         if (!luceneIndex.ChannelConfigurations.Any(x => string.Equals(item.WebsiteChannelName, x.WebsiteChannelName)))
         {
@@ -70,32 +52,15 @@ internal static class IndexedItemModelExtensions
     }
 
     /// <summary>
-    /// Returns true if the node is included in the Lucene index's allowed
+    /// Returns true if the index's reusable content types and languages include the reusable item.
     /// </summary>
-    /// <remarks>Logs an error if the search model cannot be found.</remarks>
-    /// <param name="item">The node to check for indexing.</param>
-    /// <param name="log"></param>
-    /// <param name="indexName">The Lucene index code name.</param>
-    /// <param name="eventName"></param>
-    /// <param name="indexManager"></param>
+    /// <param name="item">The reusable item to check.</param>
+    /// <param name="luceneIndex">The index whose configuration is checked.</param>
     /// <exception cref="ArgumentNullException" />
-    public static bool IsIndexedByIndex(this IndexEventReusableItemModel item, IEventLogService log, ILuceneIndexManager indexManager, string indexName, string eventName)
+    public static bool IsIndexedByIndex(this IndexEventReusableItemModel item, LuceneIndex luceneIndex)
     {
-        if (string.IsNullOrEmpty(indexName))
-        {
-            throw new ArgumentNullException(nameof(indexName));
-        }
-        if (item is null)
-        {
-            throw new ArgumentNullException(nameof(item));
-        }
-
-        var luceneIndex = indexManager.GetIndex(indexName);
-        if (luceneIndex is null)
-        {
-            log.LogError(nameof(IndexedItemModelExtensions), nameof(IsIndexedByIndex), $"Error loading registered Lucene index '{indexName}' for event [{eventName}].");
-            return false;
-        }
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(luceneIndex);
 
         bool matchesContentType = luceneIndex.IncludedReusableContentTypes.Exists(x => string.Equals(x, item.ContentTypeName, StringComparison.OrdinalIgnoreCase));
 
