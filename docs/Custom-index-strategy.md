@@ -226,11 +226,11 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
 ## Keeping indexed related content up to date
 
 If an indexed web page item has relationships to other web page items or reusable content items, and updates to those items should trigger
-a reindex of the original web page item, you can override the `Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventWebPageItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken)` or `Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken)` methods which both return the items that should be indexed based on the incoming item being changed.
+a reindex of the original web page item, you can override the `DefaultLuceneIndexingStrategy.FindItemsToReindex` overloads (one for changed web page items, one for changed reusable content items). Both return the items that should be indexed based on the incoming item being changed.
 
 In our example an `ArticlePage` web page item has a `ArticlePageArticle` field which represents a reference to related reusable content items that contain the full article content. We include content from the reusable item in our indexed web page, so changes to the reusable item should result in the index being updated for the web page item.
 
-Items returned from either `FindItemsToReindex` method are passed to `Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)` for indexing only if the index's configuration includes them. This means the same rules a full rebuild of the index uses:
+Items returned from either `FindItemsToReindex` method are passed to `DefaultLuceneIndexingStrategy.MapToLuceneDocumentOrNull` for indexing only if the index's configuration includes them. This means the same rules a full rebuild of the index uses:
 
 - Web page items must match one of the index's channels, languages, included paths and the content types selected for that path.
 - Reusable content items must match one of the index's included reusable content types and languages.
