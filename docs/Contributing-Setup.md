@@ -13,6 +13,10 @@ Use the exact SDK version in `global.json`. The projects target .NET 10.
 - See `global.json` for the pinned SDK version.
 - The library's Xperience minimum is 31.6.0; DancingGoat uses 31.10.0.
 
+### PowerShell
+
+- [PowerShell](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell) 7 or newer (`pwsh`), for the scripts in `scripts/`.
+
 ### Node.js Runtime
 
 - [Node.js](https://nodejs.org/en/download) 26 LTS.

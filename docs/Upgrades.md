@@ -8,8 +8,8 @@ Removed obsolete API:
 - The 5-parameter `LuceneIndexModel` constructor. Use the constructor that also takes the channels.
 - `LuceneIndexModel.ChannelName` and `LuceneConfigurationModel.ChannelName`. Use `WebsiteChannelName` on items of `Channels`.
 - `LuceneIndexModel.Paths` and `LuceneConfigurationModel.Paths`. Use `IncludedPaths` on items of `Channels`.
-- `LuceneIndex.WebSiteChannelName`. Use `WebsiteChannelName` of each `LuceneIndexChannelConfiguration`.
-- `LuceneIndexConfigurationComponent`, `LuceneIndexConfigurationComponentProperties` and `LuceneIndexConfigurationComponentClientProperties`. Use `LuceneSearchIndexConfigurationComponent`.
+- `LuceneIndex.WebSiteChannelName`. Since 13.0.0 it returned an empty string. To get an index's channel names, call `ILuceneConfigurationStorageService.GetIndexDataOrNullAsync(index.Identifier)` and read `WebsiteChannelName` on items of `Channels`.
+- `LuceneIndexConfigurationComponent`, `LuceneIndexConfigurationComponentProperties` and `LuceneIndexConfigurationComponentClientProperties`. No public replacement: the library has not used this form component since 13.0.0, and its successor is internal.
 
 The library now saves code generation settings on its module classes (`KenticoLucene.*`). If you use Continuous Integration, the first start after upgrading changes the six `@global/cms.class/kenticolucene.*.xml` files in your CI repository (a new `<ClassCodeGenerationSettings>` element). Store and commit them once. Lucene objects and their file names don't change.
 

@@ -1,3 +1,5 @@
+#Requires -Version 7.0
+
 <#
 .SYNOPSIS
     Generates the library's object type classes into src/Kentico.Xperience.Lucene.Core/InfoModels from DancingGoat.
