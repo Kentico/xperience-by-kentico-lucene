@@ -13,6 +13,12 @@ Removed obsolete API:
 
 The library now saves code generation settings on its module classes (`KenticoLucene.*`). If you use Continuous Integration, the first start after upgrading changes the six `@global/cms.class/kenticolucene.*.xml` files in your CI repository (a new `<ClassCodeGenerationSettings>` element). Store and commit them once. Lucene objects and their file names don't change.
 
+Changed behavior:
+
+- Related items from `FindItemsToReindex` are now filtered by the index config, the same rules a rebuild uses.
+- Hand-built `IndexEventWebPageItemModel` instances need matching channel, language, tree path and content type names. Hand-built `IndexEventReusableItemModel` instances need a matching content type and language. Other items are skipped without a log message.
+- Rebuild indexes that use a custom strategy after upgrading. Items it added to the wrong index are no longer updated or removed by events.
+
 ## 12.5.0 -> 13.0.1
 
 The core custom module tables have been updated to add multi-channel search support.
