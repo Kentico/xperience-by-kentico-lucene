@@ -13,8 +13,10 @@ public class DefaultLuceneIndexingStrategy : ILuceneIndexingStrategy
     /// By default, no custom content item fields or secured items are indexed, only the contents of <see cref="IIndexEventItemModel"/> and fields defined in <see cref="BaseDocumentProperties"/>
     /// </summary>
     /// <param name="item">The <see cref="IIndexEventItemModel"/> currently being indexed.</param>
+    /// <param name="context">Describes the index the document is created for. Not used by the default implementation.</param>
+    /// <param name="cancellationToken">The cancellation token for the task. Not used by the default implementation.</param>
     /// <returns>Modified Lucene document.</returns>
-    public virtual Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)
+    public virtual Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
     {
         if (item.IsSecured)
         {
@@ -33,9 +35,9 @@ public class DefaultLuceneIndexingStrategy : ILuceneIndexingStrategy
     public virtual FacetsConfig? FacetsConfigFactory() => null;
 
     /// <inheritdoc />
-    public virtual async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventWebPageItemModel changedItem) => await Task.FromResult(new List<IIndexEventItemModel>() { changedItem });
+    public virtual async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventWebPageItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken) => await Task.FromResult(new List<IIndexEventItemModel>() { changedItem });
 
     /// <inheritdoc />
-    public virtual async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem) => await Task.FromResult(new List<IIndexEventItemModel>() { changedItem });
+    public virtual async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken) => await Task.FromResult(new List<IIndexEventItemModel>() { changedItem });
 }
 

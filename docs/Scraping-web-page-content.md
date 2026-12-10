@@ -185,7 +185,7 @@ public ExampleSearchIndexingStrategy(
     this.webCrawler = webCrawler;
 }
 
-public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)
+public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
 {
     // Setup same as examples in Usage-Guide.md
     // ...

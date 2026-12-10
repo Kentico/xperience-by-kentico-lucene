@@ -40,7 +40,7 @@ public sealed partial class DancingGoatSearchIndexingStrategy(
 
     private readonly IContentRetriever contentRetriever = contentRetriever;
 
-    public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)
+    public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
     {
         if (item is not IndexEventWebPageItemModel indexedPage)
         {
@@ -55,7 +55,7 @@ public sealed partial class DancingGoatSearchIndexingStrategy(
 
         if (string.Equals(item.ContentTypeName, ArticlePage.CONTENT_TYPE_NAME, StringComparison.OrdinalIgnoreCase))
         {
-            var page = await RetrievePage<ArticlePage>(indexedPage);
+            var page = await RetrievePage<ArticlePage>(indexedPage, linkedItemsMaxLevel: 0, cancellationToken);
             if (page is null || page.SEOFieldsNoIndex)
             {
                 return null;
@@ -69,7 +69,7 @@ public sealed partial class DancingGoatSearchIndexingStrategy(
         }
         else if (string.Equals(item.ContentTypeName, ProductPage.CONTENT_TYPE_NAME, StringComparison.OrdinalIgnoreCase))
         {
-            var page = await RetrievePage<ProductPage>(indexedPage, linkedItemsMaxLevel: 1);
+            var page = await RetrievePage<ProductPage>(indexedPage, linkedItemsMaxLevel: 1, cancellationToken);
             if (page is null || page.SEOFieldsNoIndex || page.ProductPageProduct?.FirstOrDefault() is not IProductFields productFields)
             {
                 return null;
@@ -102,7 +102,7 @@ public sealed partial class DancingGoatSearchIndexingStrategy(
         return document;
     }
 
-    public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem)
+    public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken)
     {
         var pages = await contentRetriever.RetrievePages<ProductPage>(
             new RetrievePagesParameters
@@ -115,7 +115,7 @@ public sealed partial class DancingGoatSearchIndexingStrategy(
             },
             query => query.Linking(nameof(ProductPage.ProductPageProduct), [changedItem.ItemID]),
             RetrievalCacheSettings.CacheDisabled,
-            cancellationToken: default);
+            cancellationToken: cancellationToken);
 
         return pages.Select(page => new IndexEventWebPageItemModel(
             page.SystemFields.WebPageItemID,
@@ -174,7 +174,7 @@ public sealed partial class DancingGoatSearchIndexingStrategy(
         return builder.ToString().Normalize(NormalizationForm.FormC).Trim();
     }
 
-    private async Task<T?> RetrievePage<T>(IndexEventWebPageItemModel indexedPage, int linkedItemsMaxLevel = 0)
+    private async Task<T?> RetrievePage<T>(IndexEventWebPageItemModel indexedPage, int linkedItemsMaxLevel, CancellationToken cancellationToken)
         where T : IWebPageFieldsSource, new()
     {
         var pages = await contentRetriever.RetrievePagesByGuids<T>(
@@ -190,7 +190,7 @@ public sealed partial class DancingGoatSearchIndexingStrategy(
             },
             null,
             RetrievalCacheSettings.CacheDisabled,
-            cancellationToken: default);
+            cancellationToken: cancellationToken);
 
         return pages.FirstOrDefault();
     }

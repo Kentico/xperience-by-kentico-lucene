@@ -61,7 +61,8 @@ internal class DefaultLuceneTaskLogger : ILuceneTaskLogger
             }
 
             var strategy = serviceProvider.GetRequiredStrategy(luceneIndex);
-            var toReindex = await strategy.FindItemsToReindex(reusableItem);
+            var context = new LuceneReindexContext { IndexName = luceneIndex.IndexName };
+            var toReindex = await strategy.FindItemsToReindex(reusableItem, context, CancellationToken.None);
 
             if (toReindex is not null)
             {
@@ -169,7 +170,8 @@ internal class DefaultLuceneTaskLogger : ILuceneTaskLogger
             }
 
             var strategy = serviceProvider.GetRequiredStrategy(luceneIndex);
-            var toReindex = await strategy.FindItemsToReindex(webpageItem);
+            var context = new LuceneReindexContext { IndexName = luceneIndex.IndexName };
+            var toReindex = await strategy.FindItemsToReindex(webpageItem, context, CancellationToken.None);
 
             if (toReindex is not null)
             {
