@@ -36,6 +36,12 @@ namespace Kentico.Xperience.Lucene.Tests.Indexing;
 /// <c>CreateDirectory</c>, so <c>i-g0000001-p_True</c> "exists" when only <c>i-g0000001-p_True_taxonomy</c> does.
 /// These cases failed on Azure before the strategy switched to exact-name checks and its own folder move.
 /// Folder names are compared in lowercase: Azure lowercases paths.
+/// <para>
+/// Uses <see cref="UnitTests"/>, not the lighter <see cref="IsolatedContainerUnitTests"/>: <c>CMS.IO</c> and the Azure
+/// provider resolve services that only the application initialization registers (<c>IAppSettingsService</c> and the
+/// provider's internal blob client provider). With the isolated container every case fails on service resolution.
+/// No database is needed.
+/// </para>
 /// </remarks>
 [TestFixture(StorageKind.Local)]
 [TestFixture(StorageKind.Azure)]
