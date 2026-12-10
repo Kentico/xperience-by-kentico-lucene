@@ -1,4 +1,4 @@
-﻿using Kentico.Xperience.Lucene.Core.Store;
+using Kentico.Xperience.Lucene.Core.Store;
 
 using Lucene.Net.Analysis;
 using Lucene.Net.Analysis.Standard;
@@ -22,12 +22,6 @@ public sealed class LuceneIndex
     /// </summary>
     public string IndexName { get; }
 
-
-    /// <summary>
-    /// The Name of the WebSiteChannel.
-    /// </summary>
-    [Obsolete("This property is no longer used. WebsiteChannelName is now used within Kentico.Xperience.Lucene.Core.Indexing.LuceneIndexChannelConfiguration and is a property of each channel configuration.")]
-    public string WebSiteChannelName { get; } = string.Empty;
 
 
     /// <summary>

@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 using Kentico.Xperience.Admin.Base.FormAnnotations;
 using Kentico.Xperience.Admin.Base.Forms;
@@ -29,13 +29,6 @@ public sealed class LuceneConfigurationModel
     [MinLength(1)]
     public string IndexName { get; set; } = "";
 
-
-    [Obsolete("The property is not used anymore. Use WebsiteChannelName on items of the Channels collection instead.")]
-    public string ChannelName { get; set; } = "";
-
-
-    [Obsolete("The property is not used anymore. Use IncludedPaths on items of the Channels collection instead.")]
-    public IEnumerable<LuceneIndexIncludedPath> Paths { get; set; } = Enumerable.Empty<LuceneIndexIncludedPath>();
 
 
     /// <summary>
@@ -111,10 +104,7 @@ public sealed class LuceneConfigurationModel
         StrategyName = luceneModel.StrategyName;
         AnalyzerName = luceneModel.AnalyzerName;
         RebuildHook = luceneModel.RebuildHook;
-#pragma warning disable CS0618 // Type or member is obsolete
-        Paths = luceneModel.Paths;
-        ChannelName = luceneModel.ChannelName;
-#pragma warning restore CS0618 // Type or member is obsolete
+
         Channels = luceneModel.Channels;
         ReusableContentTypeNames = luceneModel.ReusableContentTypeNames;
     }
@@ -134,10 +124,7 @@ public sealed class LuceneConfigurationModel
             AnalyzerName = AnalyzerName,
             StrategyName = StrategyName,
             RebuildHook = RebuildHook,
-#pragma warning disable CS0618 // Type or member is obsolete
-            Paths = Paths,
-            ChannelName = ChannelName,
-#pragma warning restore CS0618 // Type or member is obsolete
+
             Channels = Channels,
             ReusableContentTypeNames = ReusableContentTypeNames
         };

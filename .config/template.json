@@ -47,11 +47,6 @@
       "release": "v1.2.3",
       "change": "Library settings root key CMSLucene",
       "reason": "Released root key CMSLuceneSearch stays; sites that installed the library depend on it. Documented as the exception in docs/Contributing-Setup.md."
-    },
-    {
-      "release": "v1.1.3",
-      "change": "scripts/Update-ObjectTypeClasses.ps1",
-      "reason": "Its output would rewrite the released classes in Core/InfoModels. Adopt separately with installer code generation settings that keep the namespace, identifiers, caching and CI settings."
     }
   ],
   "provenance": {
@@ -61,7 +56,7 @@
     "templateUpdate": {
       "from": "v1.0.0",
       "to": "v1.2.3",
-      "note": "Compare script reports binary files as conflict instead of failing in git merge-file. Kept local Test-RepositorySettings Check-in-UI/exit-2 semantics and Update-Xperience MCP version update while adopting the template's family, bypass and npm keep-newer checks."
+      "note": "Update-ObjectTypeClasses.ps1 adapted: namespace Kentico.Xperience.Lucene.Core, output src/Kentico.Xperience.Lucene.Core/InfoModels, -OutputPath may be absolute; LuceneModuleInstaller sets class code generation settings and partial <Entity>Info.cs files enable CI, so regenerated output matches. Compare script reports binary files as conflict instead of failing in git merge-file. Kept local Test-RepositorySettings Check-in-UI/exit-2 semantics and Update-Xperience MCP version update while adopting the template's family, bypass and npm keep-newer checks."
     },
     "borrowedScripts": {
       "sourceCommit": "2b4598eaaa9944693c0f23e28fc30d63fcde92d9",

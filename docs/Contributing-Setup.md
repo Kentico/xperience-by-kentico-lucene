@@ -13,6 +13,10 @@ Use the exact SDK version in `global.json`. The projects target .NET 10.
 - See `global.json` for the pinned SDK version.
 - The library's Xperience minimum is 31.6.0; DancingGoat uses 31.10.0.
 
+### PowerShell
+
+- [PowerShell](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell) 7 or newer (`pwsh`), for the scripts in `scripts/`.
+
 ### Node.js Runtime
 
 - [Node.js](https://nodejs.org/en/download) 26 LTS.
@@ -105,6 +109,24 @@ The code generator (`--kxp-codegen --type Classes`) skips every class whose **mo
 - Class code names (`KenticoLucene.<Entity>`, for example `KenticoLucene.LuceneIndexItem`) do not affect this filter. Never start them with `CMS`. The class code name sets the object type (the code name in lowercase) and the table (`KenticoLucene_<Entity>`).
 - A `CMS` module is a system module: read-only in the administration, and its classes are hidden outside development mode. Manage the data through the library's own UI or API.
 - Keep the released module and class code names: the installer and existing databases depend on them.
+
+### Generate the library's classes
+
+Stop DancingGoat first (`dotnet run` builds it), then from the repository root:
+
+```powershell
+./scripts/Update-ObjectTypeClasses.ps1 -Include "KenticoLucene.<Entity>"
+```
+
+The script runs DancingGoat's code generator with `CMSDevelopmentMode=true` for that process only (never in `appsettings*.json`), `--namespace "Kentico.Xperience.Lucene.Core"` (the released namespace), `--with-provider-class False` (the library uses `IInfoProvider<TInfo>`), and output in `src/Kentico.Xperience.Lucene.Core/InfoModels/<Entity>`. In development mode the generator omits `partial`; the script restores it. `-OutputPath` writes elsewhere, for example to compare before overwriting.
+
+The output follows each class's code generation settings in the database. `LuceneModuleInstaller` sets them (`SetCodeGenerationSettings`, saved only when changed): namespace, object type, GUID, code name and display name columns. Change generated output there, not in `*.generated.cs`. Classes without a separate display name field use their name field as display name, and only `LuceneIndexItemInfo` has a code name (`LuceneIndexItemIndexName`).
+
+The generator can't emit everything, so each class has a partial `<Entity>Info.cs` next to its generated file. It enables `ContinuousIntegrationSettings`; without it the sample's CI repository stops serializing Lucene objects. Keep such additions there. `LuceneIndexItemInfo.cs` also declares `[InfoCache(..., Priority = InfoCachePriority.NotRemovable)]`, which the generator can't produce. `[InfoCache]` allows one use per class, so "Use hashtable" stays off in the settings.
+
+After changing the installer settings, run DancingGoat once and store CI (`--kxp-ci-store`) so `cms.class/kenticolucene.*.xml` keeps them. Review the diff before committing.
+
+Then run `dotnet format`. DancingGoat's own content types and forms are generated without development mode, into DancingGoat (see `examples/DancingGoat/AGENTS.md`).
 
 ## Configuration
 
