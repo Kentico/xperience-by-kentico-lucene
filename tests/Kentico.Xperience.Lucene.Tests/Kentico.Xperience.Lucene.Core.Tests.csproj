@@ -8,6 +8,7 @@
     <PackageReference Include="Kentico.Xperience.Core.Tests" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="AutoFixture" />
+    <PackageReference Include="Testcontainers.Azurite" />
   </ItemGroup>
 
   <ItemGroup>
@@ -16,6 +17,7 @@
     <Using Include="AutoFixture" />
     <PackageReference Include="Kentico.Xperience.WebApp" />
     <PackageReference Include="Kentico.Xperience.Admin" />
+    <PackageReference Include="Kentico.Xperience.AzureStorage" />
   </ItemGroup>
 
   <ItemGroup>

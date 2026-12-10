@@ -62,3 +62,12 @@ export const webServerTimeoutMs = Number.parseInt(
   process.env.E2E_WEB_SERVER_TIMEOUT_MS ?? "180000",
   10,
 );
+
+// Where DancingGoat stores its Lucene indexes: "local" (App_Data/LuceneSearch) or "azure"
+// (DancingGoatSearch:UseAzureStorage, Azure Blob storage through Azurite in CI).
+export const luceneStorage =
+  process.env.E2E_LUCENE_STORAGE === "azure" ? "azure" : "local";
+
+// The local folder DancingGoat writes index generations to when storage is local.
+export const localIndexFolder = (indexName: string): string =>
+  path.join(dancingGoatPath, "App_Data", "LuceneSearch", indexName);

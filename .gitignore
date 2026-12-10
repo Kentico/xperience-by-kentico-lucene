@@ -3,6 +3,9 @@
 **/wwwroot/cache.json
 **/CMSModules/WebFarm/*
 **/App_Data/LuceneSearch/*
+# Kentico Azure storage provider local cache and temp (Azure index storage mode)
+**/App_Data/AzureCache/
+**/App_Data/AzureTemp/
 **/CIRepository/.lock/
 examples/DancingGoat/$LuceneLocks/
 examples/DancingGoat/DeploymentPackage.zip

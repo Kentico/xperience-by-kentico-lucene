@@ -113,9 +113,14 @@ jobs:
   # organization, repository secrets otherwise). Without it - e.g. PRs from forks - every
   # step after checkout is skipped and the job passes.
   # Runs in parallel with build_and_test: building here is faster than waiting for its output.
+  # One leg per index storage: local file system, and Azure Blob storage (Azurite) as SaaS deployments use.
   e2e:
-    name: E2E Tests
+    name: E2E Tests (${{ matrix.storage }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        storage: [local, azure]
     # Plain pwsh fails a step only on its last command's exit code; this fails it on any failing native command
     defaults:
       run:
@@ -151,6 +156,12 @@ jobs:
       # The Xperience parser rejects --urls, so Kestrel's address comes from ASPNETCORE_URLS
       ASPNETCORE_URLS: http://localhost:14536
       E2E_WEB_SERVER_COMMAND: dotnet run --project ../../examples/DancingGoat --configuration Release --no-build --no-launch-profile
+      E2E_LUCENE_STORAGE: ${{ matrix.storage }}
+      # Azure leg: DancingGoat maps App_Data/LuceneSearch to Azurite (Azurite's public development account)
+      DancingGoatSearch__UseAzureStorage: ${{ matrix.storage == 'azure' }}
+      CMSAzureAccountName: devstoreaccount1
+      CMSAzureSharedKey: Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==
+      CMSAzureBlobEndPoint: http://127.0.0.1:10000/devstoreaccount1
 
     steps:
       - uses: actions/checkout@v7
@@ -200,6 +211,12 @@ jobs:
             -NoContinuousIntegration
           Remove-Item $license
 
+      # Not a service container: services cannot pass Azurite's --skipApiVersionCheck, which newer Azure SDKs need.
+      # Pinned like the unit tests' image; dependabot does not update it - bump by hand
+      - name: Start Azurite
+        if: env.HAS_LICENSE == 'true' && matrix.storage == 'azure'
+        run: docker run -d --name azurite -p 10000:10000 mcr.microsoft.com/azure-storage/azurite:3.37.0 azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck --loose
+
       - name: Install Playwright
         if: env.HAS_LICENSE == 'true'
         working-directory: tests/e2e
@@ -217,6 +234,19 @@ jobs:
         if: failure() && env.HAS_LICENSE == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.storage }}
           path: tests/e2e/playwright-report
           retention-days: 7
+
+  # The required check: passes only when every e2e leg passed (or skipped every step without a license).
+  e2e_result:
+    name: E2E Tests
+    needs: e2e
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check e2e legs
+        if: needs.e2e.result != 'success'
+        run: |
+          echo "E2E legs result: ${{ needs.e2e.result }}"
+          exit 1

@@ -97,7 +97,7 @@ With `ADMIN_CLIENT_HTTPS=true`, `webpack.config.js` exports the development cert
 
 ### End-to-end tests
 
-Playwright tests live in `tests/e2e` and require a licensed database. See the [e2e README](../tests/e2e/README.md) for browser setup and commands. Run `npm ci` in the affected client/e2e folder to install dependencies. The sample's `.npmrc` skips install scripts; before its first accessibility scan, run `npm rebuild chromedriver --ignore-scripts=false` in `examples/DancingGoat`.
+Playwright tests live in `tests/e2e` and require a licensed database. See the [e2e README](../tests/e2e/README.md) for browser setup and commands. The README also covers running them with indexes in Azure Blob storage (Azurite). Run `npm ci` in the affected client/e2e folder to install dependencies. The sample's `.npmrc` skips install scripts; before its first accessibility scan, run `npm rebuild chromedriver --ignore-scripts=false` in `examples/DancingGoat`.
 
 ## Custom object types
 
@@ -150,7 +150,7 @@ This repository uses LF line endings for text files. EditorConfig and Git enforc
 
 ## Merging pull requests
 
-Use **Merge when ready** to add a pull request to the merge queue. The required CI jobs are `build_and_test` and `e2e`; the queue tests each change on top of `main` and earlier queued changes.
+Use **Merge when ready** to add a pull request to the merge queue. The required CI jobs are `build_and_test` and `e2e_result` (named `E2E Tests`; it passes when both `e2e` legs, local and Azure Blob index storage, pass); the queue tests each change on top of `main` and earlier queued changes.
 
 ## Repository settings
 

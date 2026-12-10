@@ -72,8 +72,9 @@ internal sealed class CachedIndex
         }
 
         // The generation was moved away after it was resolved (a concurrent reset or publish). Serve an empty
-        // index instead of recreating the folder; the operation that moved it invalidates this entry.
-        if (!CmsDirectory.Exists(published.Path))
+        // index instead of recreating the folder; the operation that moved it invalidates this entry. The check is
+        // exact: on Azure Blob storage CMS.IO.Directory.Exists also matches the published taxonomy folder.
+        if (!GenerationStorageStrategy.FolderExists(published.Path))
         {
             return OpenEmpty(analyzer);
         }
