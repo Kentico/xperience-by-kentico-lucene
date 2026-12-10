@@ -7,27 +7,24 @@ content model and search experience. Below we will look at the steps and feature
 
 Define a custom `DefaultLuceneIndexingStrategy` implementation to customize how pages or content items are processed for indexing.
 
-Your custom implemention of `DefaultLuceneIndexingStrategy` can use dependency injection to define services and configuration used for gathering the content to be indexed. `DefaultLuceneIndexingStrategy` implements `ILuceneIndexingStrategy` and will be [registered as a transient](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection#transient) in the DI container.
+Your implementation can use dependency injection to get the services and configuration it needs to gather content for indexing. `DefaultLuceneIndexingStrategy` implements `ILuceneIndexingStrategy` and is [registered as a transient](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection#transient) in the DI container.
 
 ## Specify a mapping process
 
-Override the `Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)` method and define a process for mapping custom fields of each content item event provided.
+Override `DefaultLuceneIndexingStrategy.MapToLuceneDocumentOrNull` to map each item to a Lucene `Document`.
 
-The method is given an `IIndexEventItemModel` which is an abstraction of any item being processed for indexing, which includes both `IndexEventWebPageItemModel` for web page items and `IndexEventReusableItemModel` for reusable content items. Every item specified in the admin UI is rebuilt. In the UI you need to specify one or more language, channel name, indexingStrategy and paths with content types. This strategy than evaluates all web page items specified in the administration.
+The method receives an `IIndexEventItemModel`, which is either an `IndexEventWebPageItemModel` (web page item) or an `IndexEventReusableItemModel` (reusable content item). The items it receives come from the index configuration in the administration: languages, channels, included paths and their content types, and reusable content types.
 
-Let's say we specified `ArticlePage` in the admin UI.
-Now we implement how we want to save ArticlePage document in our strategy.
+The returned document is the indexed representation of the item. Add the fields you want to index or retrieve later in search results. Return `null` to not add or update the item.
 
-The document is an indexed representation of the webpageItem.
-
-You specify what fields should be indexed in the document by adding this to the document. You later retrieve data from document based on your implementation.
+In this example, the index includes `ArticlePage` web pages:
 
 ```csharp
 public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
 {
     public static string SORTABLE_TITLE_FIELD_NAME = "SortableTitle";
 
-    public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)
+    public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
     {
         var document = new Document();
 
@@ -37,7 +34,7 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
         // IIndexEventItemModel could be a reusable content item or a web page item, so we use
         // pattern matching to get access to the web page item's specific type and fields
         if (item is IndexEventWebPageItemModel webpageItem &&
-            string.Equals(indexedModel.ContentTypeName, ArticlePage.CONTENT_TYPE_NAME, StringComparison.OrdinalIgnorecase))
+            string.Equals(webpageItem.ContentTypeName, ArticlePage.CONTENT_TYPE_NAME, StringComparison.OrdinalIgnoreCase))
         {
             // The implementation of GetPage<T>() is detailed below
             var page = await GetPage<ArticlePage>(
@@ -57,8 +54,6 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
             {
                 return null;
             }
-
-            var article = page.ArticlePageArticle.FirstOrDefault();
 
             sortableTitle = title = article?.ArticleTitle ?? string.Empty;
         }
@@ -91,7 +86,7 @@ public static class BaseDocumentProperties
 The `URL` field is a relative path by default. You can change this by adding this field manually in the `MapToLuceneDocumentOrNull` method.
 
 ```csharp
-public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)
+public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
 {
     //...
 
@@ -99,7 +94,7 @@ public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemM
 
     // retrieve an absolute URL
     if (item is IndexEventWebPageItemModel webpageItem &&
-        string.Equals(indexedModel.ContentTypeName, ArticlePage.CONTENT_TYPE_NAME, StringComparison.OrdinalIgnorecase))
+        string.Equals(webpageItem.ContentTypeName, ArticlePage.CONTENT_TYPE_NAME, StringComparison.OrdinalIgnoreCase))
     {
         string url = string.Empty;
         try
@@ -132,7 +127,7 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
 {
     public string FacetDimension { get; set; } = "ContentType";
 
-    public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)
+    public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
     {
         var document = new Document();
 
@@ -141,7 +136,7 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
         string contentType = string.Empty;
 
         if (item is IndexEventWebPageItemModel webpageItem &&
-            string.Equals(indexedModel.ContentTypeName, ArticlePage.CONTENT_TYPE_NAME, StringComparison.OrdinalIgnorecase))
+            string.Equals(webpageItem.ContentTypeName, ArticlePage.CONTENT_TYPE_NAME, StringComparison.OrdinalIgnoreCase))
         {
             // Same as the first example
             // ...
@@ -184,14 +179,13 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
 
     public ExampleSearchIndexingStrategy(
         IWebPageQueryResultMapper webPageMapper,
-        IContentQueryExecutor queryExecutor,
-    )
+        IContentQueryExecutor queryExecutor)
     {
         this.webPageMapper = webPageMapper;
         this.queryExecutor = queryExecutor;
     }
 
-    public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)
+    public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
     {
         // Implementation detailed in previous examples, including GetPage<T> call
         // ...
@@ -226,16 +220,20 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
 ## Keeping indexed related content up to date
 
 If an indexed web page item has relationships to other web page items or reusable content items, and updates to those items should trigger
-a reindex of the original web page item, you can override the `Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventWebPageItemModel changedItem)` or `Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem)` methods which both return the items that should be indexed based on the incoming item being changed.
+a reindex of the original web page item, you can override the `DefaultLuceneIndexingStrategy.FindItemsToReindex` overloads (one for changed web page items, one for changed reusable content items). Both return the items that should be indexed based on the incoming item being changed.
 
 In our example an `ArticlePage` web page item has a `ArticlePageArticle` field which represents a reference to related reusable content items that contain the full article content. We include content from the reusable item in our indexed web page, so changes to the reusable item should result in the index being updated for the web page item.
 
-Items returned from either `FindItemsToReindex` method are passed to `Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)` for indexing only if the index's configuration includes them. This means the same rules a full rebuild of the index uses:
+Items returned from either `FindItemsToReindex` method are passed to `DefaultLuceneIndexingStrategy.MapToLuceneDocumentOrNull` for indexing only if the index's configuration includes them. This means the same rules a full rebuild of the index uses:
 
 - Web page items must match one of the index's channels, languages, included paths and the content types selected for that path.
 - Reusable content items must match one of the index's included reusable content types and languages.
 
-Other items are skipped, so a strategy shared by several indexes can return related items from any channel without them leaking into indexes that don't include them. Skipped items are not logged.
+Other items are skipped without a log message.
+
+A strategy can be shared by several indexes. `FindItemsToReindex` is called once for each index that uses the strategy, and `context.IndexName` tells you which index the call is for. Because of the filtering above, related items from other channels don't leak into indexes that don't include them.
+
+Changed reusable content items have no website channel, so the example below loads the index configuration with `ILuceneConfigurationStorageService` and queries each of the index's channels. You don't need to check included paths or content types; the library filters the returned items. `GetIndexDataOrNullAsync` may read from storage on each call, so cache the result if needed.
 
 ```csharp
 public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
@@ -243,55 +241,60 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
     // Other fields defined in previous examples
     // ...
 
-    public const string INDEXED_WEBSITECHANNEL_NAME = "mywebsitechannel";
-
     private readonly IWebPageQueryResultMapper webPageMapper;
     private readonly IContentQueryExecutor queryExecutor;
+    private readonly ILuceneConfigurationStorageService configurationStorageService;
 
     public ExampleSearchIndexingStrategy(
         IWebPageQueryResultMapper webPageMapper,
         IContentQueryExecutor queryExecutor,
+        ILuceneConfigurationStorageService configurationStorageService
     )
     {
         this.webPageMapper = webPageMapper;
         this.queryExecutor = queryExecutor;
+        this.configurationStorageService = configurationStorageService;
     }
 
-    public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)
+    public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
     {
         // Implementation detailed in previous examples, including GetPage<T> call
         // ...
     }
 
-    public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem)
+    public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken)
     {
         var reindexedItems = new List<IIndexEventItemModel>();
 
-        if (string.Equals(indexedModel.ContentTypeName, Article.CONTENT_TYPE_NAME, StringComparison.OrdinalIgnorecase))
+        if (!string.Equals(changedItem.ContentTypeName, Article.CONTENT_TYPE_NAME, StringComparison.OrdinalIgnoreCase))
+        {
+            return reindexedItems;
+        }
+
+        var indexConfig = await configurationStorageService.GetIndexDataOrNullAsync(context.IndexName);
+        if (indexConfig is null)
+        {
+            return reindexedItems;
+        }
+
+        foreach (var channel in indexConfig.Channels)
         {
             var query = new ContentItemQueryBuilder()
                 .ForContentType(ArticlePage.CONTENT_TYPE_NAME,
                     config =>
                         config
-                            .WithLinkedItems(4)
-
-                            // Because the changedItem is a reusable content item, we don't have a website channel name to use here
-                            // so we use a hardcoded channel name.
-                            //
-                            // This will be resolved with an upcoming Xperience by Kentico feature
-                            // https://roadmap.kentico.com/c/193-new-api-cross-content-type-querying
-                            .ForWebsite(INDEXED_WEBSITECHANNEL_NAME)
+                            .ForWebsite(channel.WebsiteChannelName)
 
                             // Retrieves all ArticlePages that link to the Article through the ArticlePage.ArticlePageArticle field
                             .Linking(nameof(ArticlePage.ArticlePageArticle), new[] { changedItem.ItemID }))
                 .InLanguage(changedItem.LanguageName);
 
-            var result = await queryExecutor.GetWebPageResult(query, webPageMapper.Map<ArticlePage>);
+            var pages = await queryExecutor.GetWebPageResult(query, webPageMapper.Map<ArticlePage>, cancellationToken: cancellationToken);
 
-            foreach (var articlePage in result)
+            foreach (var page in pages)
             {
                 // This will be a IIndexEventItemModel passed to our MapToLuceneDocumentOrNull method above
-                reindexable.Add(new IndexEventWebPageItemModel(
+                reindexedItems.Add(new IndexEventWebPageItemModel(
                     page.SystemFields.WebPageItemID,
                     page.SystemFields.WebPageItemGUID,
                     changedItem.LanguageName,
@@ -300,10 +303,10 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
                     page.SystemFields.ContentItemIsSecured,
                     page.SystemFields.ContentItemContentTypeID,
                     page.SystemFields.ContentItemCommonDataContentLanguageID,
-                    INDEXED_WEBSITECHANNEL_NAME,
+                    channel.WebsiteChannelName,
                     page.SystemFields.WebPageItemTreePath,
-                    page.SystemFields.WebPageItemParentID,
-                    page.SystemFields.WebPageItemOrder));
+                    page.SystemFields.WebPageItemOrder,
+                    page.SystemFields.WebPageItemParentID));
             }
         }
 
@@ -327,6 +330,31 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
 
 Note that we are not preparing the Lucene `Document` in `FindItemsToReindex`, but instead are generating a collection of
 additional items that will need reindexing based on the modification of a related `IIndexEventItemModel`.
+
+Any change to an index's configuration (channels, paths, content types, languages or strategy) requires a rebuild of the index. Existing documents are not updated until then.
+
+### Unpublished or deleted linked reusable items
+
+Xperience by Kentico raises the content item unpublish and delete events after the database change, and there is no event before a content item is deleted. This affects pages that index content from linked reusable items (tested on Xperience by Kentico 31.10.0):
+
+- **Reusable item unpublished** - a `Linking` query still finds the linking pages. The library queues every item returned from `FindItemsToReindex` for an unpublish event as a DELETE, so pages that are still published are removed from the index.
+- **Reusable item deleted** (moved to the recycle bin or deleted permanently) - the reference is already gone, so a `Linking` query finds nothing and the linking pages keep the old data until the index is rebuilt.
+
+Workarounds:
+
+- **Unpublish** - inject `ILuceneTaskLogger` into the strategy. When the changed reusable item is no longer published (for example, a published-content query for its ID returns nothing), queue an UPDATE for each linking page yourself and return no related items:
+
+  ```csharp
+  foreach (var page in linkingPages)
+  {
+      taskLogger.LogIndexTask(new LuceneQueueItem(page, LuceneTaskType.UPDATE, context.IndexName));
+  }
+
+  return [];
+  ```
+
+  Don't also return the pages from `FindItemsToReindex`: their DELETE and your UPDATE can land in different processing batches, and the DELETE can win. Tasks logged directly are not filtered by the index configuration, so only queue pages the index includes.
+- **Delete** - in `MapToLuceneDocumentOrNull`, store the IDs of linked reusable items in a document field (for example a `StringField` per ID). When a reusable item is deleted, search the index (for example with `ILuceneSearchService`) for documents that reference the deleted ID, and queue an UPDATE for the matching pages as above.
 
 ## Indexing web page content
 

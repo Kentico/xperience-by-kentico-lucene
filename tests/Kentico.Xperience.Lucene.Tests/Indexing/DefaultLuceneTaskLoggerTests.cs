@@ -45,8 +45,8 @@ public class DefaultLuceneTaskLoggerTests : IsolatedContainerUnitTests
         IIndexEventItemModel[] related = [pageA, pageB, wrongPath, wrongLanguage, reusableA, reusableB, unrelated];
 
         var strategy = Substitute.For<ILuceneIndexingStrategy>();
-        strategy.FindItemsToReindex(Arg.Any<IndexEventReusableItemModel>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
-        strategy.FindItemsToReindex(Arg.Any<IndexEventWebPageItemModel>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
+        strategy.FindItemsToReindex(Arg.Any<IndexEventReusableItemModel>(), Arg.Any<LuceneReindexContext>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
+        strategy.FindItemsToReindex(Arg.Any<IndexEventWebPageItemModel>(), Arg.Any<LuceneReindexContext>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(DefaultLuceneIndexingStrategy)).Returns(strategy);
         var logger = new RecordingTaskLogger(services, manager);
@@ -81,8 +81,8 @@ public class DefaultLuceneTaskLoggerTests : IsolatedContainerUnitTests
         var excluded = Page("ChannelB");
         IIndexEventItemModel[] related = [matching, excluded];
         var strategy = Substitute.For<ILuceneIndexingStrategy>();
-        strategy.FindItemsToReindex(Arg.Any<IndexEventReusableItemModel>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
-        strategy.FindItemsToReindex(Arg.Any<IndexEventWebPageItemModel>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
+        strategy.FindItemsToReindex(Arg.Any<IndexEventReusableItemModel>(), Arg.Any<LuceneReindexContext>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
+        strategy.FindItemsToReindex(Arg.Any<IndexEventWebPageItemModel>(), Arg.Any<LuceneReindexContext>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(DefaultLuceneIndexingStrategy)).Returns(strategy);
         var logger = new RecordingTaskLogger(services, manager);
@@ -129,8 +129,8 @@ public class DefaultLuceneTaskLoggerTests : IsolatedContainerUnitTests
         IIndexEventItemModel[] related = [page, reusable, otherLanguage];
 
         var strategy = Substitute.For<ILuceneIndexingStrategy>();
-        strategy.FindItemsToReindex(Arg.Any<IndexEventReusableItemModel>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
-        strategy.FindItemsToReindex(Arg.Any<IndexEventWebPageItemModel>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
+        strategy.FindItemsToReindex(Arg.Any<IndexEventReusableItemModel>(), Arg.Any<LuceneReindexContext>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
+        strategy.FindItemsToReindex(Arg.Any<IndexEventWebPageItemModel>(), Arg.Any<LuceneReindexContext>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>(related));
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(DefaultLuceneIndexingStrategy)).Returns(strategy);
         var logger = new RecordingTaskLogger(services, manager);
@@ -147,6 +147,38 @@ public class DefaultLuceneTaskLoggerTests : IsolatedContainerUnitTests
         Assert.That(logger.Tasks.Select(t => t.ItemToIndex), Is.EquivalentTo(new IIndexEventItemModel[] { page, reusable }));
     }
 
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task SharedStrategy_ReceivesIndexNameOfEachIndex(bool reusableEvent)
+    {
+        var indexA = CreateIndex("IndexA", "ChannelA", "TypeA");
+        var indexB = CreateIndex("IndexB", "ChannelB", "TypeB");
+        var manager = Substitute.For<ILuceneIndexManager>();
+        manager.GetAllIndices().Returns([indexA, indexB]);
+        manager.GetIndex("IndexA").Returns(indexA);
+        manager.GetIndex("IndexB").Returns(indexB);
+        var receivedIndexNames = new List<string>();
+        var strategy = Substitute.For<ILuceneIndexingStrategy>();
+        strategy.FindItemsToReindex(Arg.Any<IndexEventReusableItemModel>(), Arg.Do<LuceneReindexContext>(c => receivedIndexNames.Add(c.IndexName)), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>([]));
+        strategy.FindItemsToReindex(Arg.Any<IndexEventWebPageItemModel>(), Arg.Do<LuceneReindexContext>(c => receivedIndexNames.Add(c.IndexName)), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IEnumerable<IIndexEventItemModel>>([]));
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(DefaultLuceneIndexingStrategy)).Returns(strategy);
+        var logger = new RecordingTaskLogger(services, manager);
+
+        if (reusableEvent)
+        {
+            await logger.HandleReusableItemEvent(Reusable("Author"), ContentItemEvents.Publish.Name);
+        }
+        else
+        {
+            await logger.HandleEvent(Page("Shared"), WebPageEvents.Publish.Name);
+        }
+
+        Assert.That(receivedIndexNames, Is.EqualTo(new[] { "IndexA", "IndexB" }));
+    }
 
     private static LuceneIndex CreateIndex(string name, string channel, string reusableType)
     {

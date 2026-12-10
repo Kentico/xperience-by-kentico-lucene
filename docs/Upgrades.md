@@ -19,6 +19,52 @@ Changed behavior:
 - Hand-built `IndexEventWebPageItemModel` instances need matching channel, language, tree path and content type names. Hand-built `IndexEventReusableItemModel` instances need a matching content type and language. Other items are skipped without a log message.
 - Rebuild indexes that use a custom strategy after upgrading. Items it added to the wrong index are no longer updated or removed by events.
 
+`ILuceneIndexingStrategy` methods now receive the index they are called for and a cancellation token. One strategy can serve several indexes, and these methods are called once per index. The new `LuceneReindexContext` and `LuceneDocumentMappingContext` types have an `IndexName` property and may gain optional properties in future versions.
+
+Update the overrides in your custom strategies (`DefaultLuceneIndexingStrategy` subclasses or `ILuceneIndexingStrategy` implementations):
+
+Before:
+
+```csharp
+public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)
+{
+    // ...
+}
+
+public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventWebPageItemModel changedItem)
+{
+    // ...
+}
+
+public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem)
+{
+    // ...
+}
+```
+
+After:
+
+```csharp
+public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
+{
+    // context.IndexName is the index the document is created for.
+    // Pass cancellationToken to content queries.
+    // ...
+}
+
+public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventWebPageItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken)
+{
+    // ...
+}
+
+public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken)
+{
+    // ...
+}
+```
+
+Calls to `base` must pass the new arguments, for example `base.MapToLuceneDocumentOrNull(item, context, cancellationToken)`. See [Keeping indexed related content up to date](Custom-index-strategy.md#keeping-indexed-related-content-up-to-date) for an example that uses `context.IndexName` to query the index's channels.
+
 ## 12.5.0 -> 13.0.1
 
 The core custom module tables have been updated to add multi-channel search support.
