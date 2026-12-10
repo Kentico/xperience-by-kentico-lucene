@@ -94,11 +94,11 @@ See [Managing search indexes](Managing-Indexes.md)
 
 Indexes can also be created from code, for example in a custom module, so every environment gets the same configuration.
 
-1. Build a `LuceneIndexModel` with the index name, strategy name (as registered with `RegisterStrategy`), analyzer name, language names, reusable content type names, and one `LuceneIndexChannelConfiguration` per website channel. Use `new LuceneIndexChannelConfiguration(websiteChannelName, includedPaths)`; the channel display name is not stored, so there is no need to load it.
+1. Build a `LuceneIndexModel` with the index name, strategy name (as registered with `RegisterStrategy`), analyzer name, language names, reusable content type names, `UseLanguageFallbacks` (defaults to `true`; set `false` to index only content in the listed languages), and one `LuceneIndexChannelConfiguration` per website channel. Use `new LuceneIndexChannelConfiguration(websiteChannelName, includedPaths)`; the channel display name is not stored, so there is no need to load it.
 2. Read the stored configuration with `ILuceneConfigurationStorageService.GetIndexDataOrNullAsync(indexName)`.
 3. If it does not exist, call `ILuceneConfigurationStorageService.TryCreateIndex(model)` and check the returned `bool`. `ILuceneIndexManager.AddIndex(model)` also works but ignores that result.
 4. If it exists and differs, set `model.Id` to the stored `Id` and call `TryEditIndexAsync(model)`. Set `LuceneIndexIncludedPath.Identifier` to the stored path's identifier to keep an existing path; paths without an identifier replace the stored ones.
-5. Rebuild the index (`ILuceneClient.Rebuild`) after creating it or changing anything that affects the stored documents: strategy, analyzer, languages, channels, paths, or content types. Changes to the strategy's mapping code also need a rebuild. Run the rebuild after `ApplicationEvents.Initialized` and do not block startup on it.
+5. Rebuild the index (`ILuceneClient.Rebuild`) after creating it or changing anything that affects the stored documents: strategy, analyzer, languages, language fallbacks, channels, paths, or content types. Changes to the strategy's mapping code also need a rebuild. Run the rebuild after `ApplicationEvents.Initialized` and do not block startup on it.
 
 The library creates its configuration tables on `ApplicationEvents.Initialized`. If your module reads or writes index configuration in `OnInit`, call `LuceneModuleInstaller.Install()` first, or the tables may not exist yet on a new database.
 
@@ -140,6 +140,7 @@ internal sealed class SearchIndexModule : Module
             StrategyName = "SiteSearchStrategy", // as registered with RegisterStrategy
             AnalyzerName = "Standard",
             LanguageNames = ["en"],
+            UseLanguageFallbacks = true, // the default
             Channels =
             [
                 new LuceneIndexChannelConfiguration("MyWebsiteChannel",

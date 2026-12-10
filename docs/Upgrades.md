@@ -13,6 +13,8 @@ Removed obsolete API:
 
 The library now saves code generation settings on its module classes (`KenticoLucene.*`). If you use Continuous Integration, the first start after upgrading changes the six `@global/cms.class/kenticolucene.*.xml` files in your CI repository (a new `<ClassCodeGenerationSettings>` element). Store and commit them once. Lucene objects and their file names don't change.
 
+New index setting **Use language fallbacks** (`LuceneIndexModel.UseLanguageFallbacks`), stored in the new `LuceneIndexItemUseLanguageFallbacks` field of `KenticoLucene.LuceneIndexItem`. The library adds the field on the first start after upgrading. It defaults to `true` for new and existing indexes, which matches how earlier versions rebuilt indexes, so no action is needed. Set it to `false` and rebuild to index only content in the index's selected languages. See [Managing search indexes](Managing-Indexes.md).
+
 Changed behavior:
 
 - Related items from `FindItemsToReindex` are now filtered by the index config, the same rules a rebuild uses.
