@@ -1,6 +1,11 @@
+using Amazon.S3;
+
 using CMS.Core;
 using CMS.IO;
 using CMS.Tests;
+
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 
 using Kentico.Xperience.Lucene.Core.Indexing;
 using Kentico.Xperience.Lucene.Core.Search;
@@ -20,6 +25,7 @@ using Microsoft.Extensions.Hosting;
 using Testcontainers.Azurite;
 
 using AccountInfo = Kentico.Xperience.AzureStorage.AccountInfo;
+using AmazonStorageProvider = Kentico.Xperience.AmazonStorage.AmazonStorageProvider;
 using AzureStorageProvider = Kentico.Xperience.AzureStorage.AzureStorageProvider;
 using CmsDirectory = CMS.IO.Directory;
 using CmsFile = CMS.IO.File;
@@ -28,14 +34,20 @@ using IOPath = System.IO.Path;
 namespace Kentico.Xperience.Lucene.Tests.Indexing;
 
 /// <summary>
-/// Runs <see cref="GenerationStorageStrategy"/> through <c>CMS.IO</c> against local storage and against Kentico's
-/// Azure Blob storage provider backed by Azurite (started with Testcontainers; needs Docker).
+/// Runs <see cref="GenerationStorageStrategy"/> through <c>CMS.IO</c> against local storage, Kentico's Azure Blob
+/// storage provider backed by Azurite, and Kentico's Amazon S3 provider backed by Adobe S3Mock (emulators started
+/// with Testcontainers; needs Docker).
 /// </summary>
 /// <remarks>
 /// Kentico's Azure provider matches folders by name prefix in <c>Directory.Exists</c>, <c>Move</c> and
 /// <c>CreateDirectory</c>, so <c>i-g0000001-p_True</c> "exists" when only <c>i-g0000001-p_True_taxonomy</c> does.
 /// These cases failed on Azure before the strategy switched to exact-name checks and its own folder move.
-/// Folder names are compared in lowercase: Azure lowercases paths.
+/// Folder names are compared in lowercase: Azure and S3 providers lowercase paths.
+/// <para>
+/// The S3 provider sends only its first request (the bucket region lookup) to <c>CMSAmazonRestApiEndPoint</c>; it
+/// then sets the client's region, which clears the AWS SDK's service URL. The SDK falls back to the
+/// <c>AWS_ENDPOINT_URL_S3</c> environment variable, which keeps later requests on the emulator.
+/// </para>
 /// <para>
 /// Uses <see cref="UnitTests"/>, not the lighter <see cref="IsolatedContainerUnitTests"/>: <c>CMS.IO</c> and the Azure
 /// provider resolve services that only the application initialization registers (<c>IAppSettingsService</c> and the
@@ -45,6 +57,7 @@ namespace Kentico.Xperience.Lucene.Tests.Indexing;
 /// </remarks>
 [TestFixture(StorageKind.Local)]
 [TestFixture(StorageKind.Azure)]
+[TestFixture(StorageKind.S3)]
 [NonParallelizable]
 public class GenerationStorageStrategyStorageTests : UnitTests
 {
@@ -52,16 +65,26 @@ public class GenerationStorageStrategyStorageTests : UnitTests
     {
         Local,
         Azure,
+        S3,
     }
 
 
     private const LuceneVersion Version = LuceneVersion.LUCENE_48;
     private const string AzuriteImage = "mcr.microsoft.com/azure-storage/azurite:3.37.0";
+    private const string S3MockImage = "adobe/s3mock:5.2.3";
+    private const ushort S3MockPort = 9090;
+    private const string S3EndpointVariable = "AWS_ENDPOINT_URL_S3";
+    // S3Mock accepts any credentials
+    private const string S3AccessKeyId = "test";
+    private const string S3AccessKey = "test";
+    private const string S3Bucket = "lucene-tests";
 
     private readonly StorageKind storageKind;
     private readonly string storageRoot;
 
     private AzuriteContainer? azurite;
+    private IContainer? s3Mock;
+    private string? s3Endpoint;
     private string tempRoot = null!;
     private string testRoot = null!;
     private string indexRoot = null!;
@@ -79,15 +102,17 @@ public class GenerationStorageStrategyStorageTests : UnitTests
     [OneTimeSetUp]
     public async Task StartStorage()
     {
-        if (storageKind != StorageKind.Azure)
+        if (storageKind == StorageKind.Azure)
         {
-            return;
+            azurite = new AzuriteBuilder(AzuriteImage)
+                .WithCommand("--skipApiVersionCheck", "--loose")
+                .Build();
+            await azurite.StartAsync();
         }
-
-        azurite = new AzuriteBuilder(AzuriteImage)
-            .WithCommand("--skipApiVersionCheck", "--loose")
-            .Build();
-        await azurite.StartAsync();
+        else if (storageKind == StorageKind.S3)
+        {
+            await StartS3Mock();
+        }
     }
 
 
@@ -98,6 +123,33 @@ public class GenerationStorageStrategyStorageTests : UnitTests
         {
             await azurite.DisposeAsync();
         }
+
+        if (s3Mock is not null)
+        {
+            Environment.SetEnvironmentVariable(S3EndpointVariable, null);
+            await s3Mock.DisposeAsync();
+        }
+    }
+
+
+    private async Task StartS3Mock()
+    {
+        s3Mock = new ContainerBuilder(S3MockImage)
+            .WithPortBinding(S3MockPort, true)
+            .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(S3MockPort).ForPath("/")))
+            .Build();
+        await s3Mock.StartAsync();
+
+        // An IP host: the AWS SDK addresses buckets by path for IP endpoints, by subdomain for host names.
+        string host = s3Mock.Hostname == "localhost" ? "127.0.0.1" : s3Mock.Hostname;
+        s3Endpoint = $"http://{host}:{s3Mock.GetMappedPublicPort(S3MockPort)}";
+
+        var config = new AmazonS3Config { ServiceURL = s3Endpoint, ForcePathStyle = true };
+        using var client = new AmazonS3Client(S3AccessKeyId, S3AccessKey, config);
+        await client.PutBucketAsync(S3Bucket);
+
+        // Before the provider creates its client: see the remarks
+        Environment.SetEnvironmentVariable(S3EndpointVariable, s3Endpoint);
     }
 
 
@@ -113,6 +165,17 @@ public class GenerationStorageStrategyStorageTests : UnitTests
             account.SharedKey = AzuriteBuilder.AccountKey;
             account.BlobEndpoint = azurite.GetBlobEndpoint();
             StorageHelper.MapStoragePath($"~/{storageRoot}", AzureStorageProvider.Create());
+        }
+        else if (s3Mock is not null)
+        {
+            // UnitTests resets static state between tests, so set these for each test, before the provider
+            // creates its client
+            var appSettings = Service.Resolve<IAppSettingsService>();
+            appSettings["CMSAmazonRestApiEndPoint"] = s3Endpoint;
+            appSettings["CMSAmazonAccessKeyID"] = S3AccessKeyId;
+            appSettings["CMSAmazonAccessKey"] = S3AccessKey;
+            appSettings["CMSAmazonBucketName"] = S3Bucket;
+            StorageHelper.MapStoragePath($"~/{storageRoot}", AmazonStorageProvider.Create());
         }
 
         tempRoot = IOPath.Combine(IOPath.GetTempPath(), "lucene-storage-tests", Guid.NewGuid().ToString("N"));
@@ -145,7 +208,7 @@ public class GenerationStorageStrategyStorageTests : UnitTests
 
     [Test]
     public void StorageIsMappedAsExpected() =>
-        Assert.That(StorageHelper.IsExternalStorage(indexRoot), Is.EqualTo(storageKind == StorageKind.Azure));
+        Assert.That(StorageHelper.IsExternalStorage(indexRoot), Is.EqualTo(storageKind != StorageKind.Local));
 
 
     [Test]

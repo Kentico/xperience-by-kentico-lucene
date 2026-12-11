@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageVersion Update="kentico.xperience.admin" Version="31.10.0" />
+    <PackageVersion Update="Kentico.Xperience.AmazonStorage" Version="31.10.0" />
     <PackageVersion Update="kentico.xperience.azurestorage" Version="31.10.0" />
     <PackageVersion Update="kentico.xperience.cloud" Version="31.10.0" />
     <PackageVersion Update="Kentico.Xperience.Core" Version="31.10.0" />
