@@ -23,7 +23,8 @@ namespace DancingGoat.Search;
 /// <remarks>
 /// SaaS deployments keep indexes in Azure Blob storage, whose Kentico provider behaves differently from the local
 /// file system. This mode lets the end-to-end tests run against Azurite. The account comes from the
-/// <c>CMSAzureAccountName</c>, <c>CMSAzureSharedKey</c> and <c>CMSAzureBlobEndPoint</c> settings.
+/// <c>CMSAzureAccountName</c>, <c>CMSAzureSharedKey</c> and <c>CMSAzureBlobEndPoint</c> settings, which
+/// <c>appsettings.Development.json</c> and <c>appsettings.CI.json</c> point at Azurite's development account.
 /// </remarks>
 internal sealed class DancingGoatSearchStorageInitializationModule : Module
 {

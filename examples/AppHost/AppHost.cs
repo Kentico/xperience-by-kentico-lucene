@@ -49,17 +49,15 @@ else
 
 if (builder.Configuration.GetValue("Storage:UseAzurite", false))
 {
-    // Azurite's well-known development account; Kentico's provider reads it from the CMSAzure* settings
+    // Account name and key come from DancingGoat's appsettings.Development.json (Azurite's well-known
+    // development account); only the endpoint changes, because Aspire assigns the emulator's port
     const string azuriteAccountName = "devstoreaccount1";
-    const string azuriteAccountKey = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==";
 
     var storage = builder.AddAzureStorage("storage").RunAsEmulator();
     var blobEndpoint = storage.GetEndpoint("blob");
 
     dancingGoat
         .WithEnvironment("DancingGoatSearch__UseAzureStorage", "true")
-        .WithEnvironment("CMSAzureAccountName", azuriteAccountName)
-        .WithEnvironment("CMSAzureSharedKey", azuriteAccountKey)
         .WithEnvironment("CMSAzureBlobEndPoint", ReferenceExpression.Create($"{blobEndpoint.Property(EndpointProperty.Url)}/{azuriteAccountName}"))
         .WaitFor(storage);
 }

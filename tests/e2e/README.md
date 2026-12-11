@@ -48,17 +48,17 @@ The rebuild hook must match the Rebuild Hook of the `DancingGoatGlobal` index st
 
 SaaS deployments store indexes in Azure Blob storage, and Kentico's Azure provider behaves differently from
 the local file system. CI runs the e2e job twice: `local` and `azure` (Azurite). To run the Azure mode locally,
-start Azurite and DancingGoat with these settings, then run the tests with `E2E_LUCENE_STORAGE=azure`:
+start Azurite and DancingGoat with `DancingGoatSearch:UseAzureStorage` set to `true`, then run the tests with
+`E2E_LUCENE_STORAGE=azure`:
 
 ```powershell
 docker run -d --rm --name lucene-azurite -p 10000:10000 mcr.microsoft.com/azure-storage/azurite:3.37.0 azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck --loose
 $env:DancingGoatSearch__UseAzureStorage = 'true'
-$env:CMSAzureAccountName = 'devstoreaccount1'
-$env:CMSAzureSharedKey = 'Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw=='
-$env:CMSAzureBlobEndPoint = 'http://127.0.0.1:10000/devstoreaccount1'
 $env:E2E_LUCENE_STORAGE = 'azure'
 npm test
 ```
 
+The Azurite account settings (`CMSAzureAccountName`, `CMSAzureSharedKey`, `CMSAzureBlobEndPoint`) are in
+DancingGoat's `appsettings.Development.json` and `appsettings.CI.json`, with `UseAzureStorage` off by default.
 The key is Azurite's public development key. With Aspire, set `Storage:UseAzurite` to `true` in the AppHost
 settings instead of starting Azurite and DancingGoat yourself.

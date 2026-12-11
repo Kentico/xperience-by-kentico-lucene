@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Pinned; dependabot does not update it - bump by hand together with the image in
+  # tests/Kentico.Xperience.Lucene.Tests/Indexing/GenerationStorageStrategyStorageTests.cs
+  AZURITE_IMAGE: mcr.microsoft.com/azure-storage/azurite:3.37.0
+
 # A newer push to the same pull request or branch cancels the run in progress
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -157,11 +162,8 @@ jobs:
       ASPNETCORE_URLS: http://localhost:14536
       E2E_WEB_SERVER_COMMAND: dotnet run --project ../../examples/DancingGoat --configuration Release --no-build --no-launch-profile
       E2E_LUCENE_STORAGE: ${{ matrix.storage }}
-      # Azure leg: DancingGoat maps App_Data/LuceneSearch to Azurite (Azurite's public development account)
+      # Azure leg: DancingGoat maps App_Data/LuceneSearch to Azurite (account settings in appsettings.CI.json)
       DancingGoatSearch__UseAzureStorage: ${{ matrix.storage == 'azure' }}
-      CMSAzureAccountName: devstoreaccount1
-      CMSAzureSharedKey: Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==
-      CMSAzureBlobEndPoint: http://127.0.0.1:10000/devstoreaccount1
 
     steps:
       - uses: actions/checkout@v7
@@ -212,10 +214,9 @@ jobs:
           Remove-Item $license
 
       # Not a service container: services cannot pass Azurite's --skipApiVersionCheck, which newer Azure SDKs need.
-      # Pinned like the unit tests' image; dependabot does not update it - bump by hand
       - name: Start Azurite
         if: env.HAS_LICENSE == 'true' && matrix.storage == 'azure'
-        run: docker run -d --name azurite -p 10000:10000 mcr.microsoft.com/azure-storage/azurite:3.37.0 azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck --loose
+        run: docker run -d --name azurite -p 10000:10000 $env:AZURITE_IMAGE azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck --loose
 
       - name: Install Playwright
         if: env.HAS_LICENSE == 'true'
