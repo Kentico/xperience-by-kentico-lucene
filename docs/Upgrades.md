@@ -2,6 +2,8 @@
 
 ## 15.x -> 16.0.0
 
+Requires .NET 10 and Xperience by Kentico 31.6.0 or newer. See the [Library Version Matrix](../README.md#library-version-matrix).
+
 Removed obsolete API:
 
 - `LuceneIndexItemInfo.LuceneIndexItemChannelName`. Use `LuceneIncludedPathItemInfo.LuceneIncludedPathItemChannelName`.
@@ -20,6 +22,7 @@ Changed behavior:
 - Related items from `FindItemsToReindex` are now filtered by the index config, the same rules a rebuild uses.
 - Hand-built `IndexEventWebPageItemModel` instances need matching channel, language, tree path and content type names. Hand-built `IndexEventReusableItemModel` instances need a matching content type and language. Other items are skipped without a log message.
 - Rebuild indexes that use a custom strategy after upgrading. Items it added to the wrong index are no longer updated or removed by events.
+- Analyzers now default to `LuceneVersion.LUCENE_48`, as documented. Earlier versions used `LUCENE_30` unless you called `SetAnalyzerLuceneVersion`. If you never called it, rebuild your indexes after upgrading so indexed terms match how queries are analyzed. See [Text analyzing](Text-analyzing.md).
 
 `ILuceneIndexingStrategy` methods now receive the index they are called for and a cancellation token. One strategy can serve several indexes, and these methods are called once per index. The new `LuceneReindexContext` and `LuceneDocumentMappingContext` types have an `IndexName` property and may gain optional properties in future versions.
 
