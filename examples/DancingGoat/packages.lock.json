@@ -1023,15 +1023,15 @@
       "kentico.xperience.lucene": {
         "type": "Project",
         "dependencies": {
-          "Kentico.Xperience.Lucene.Admin": "[16.0.0-prerelease-2, )",
-          "Kentico.Xperience.Lucene.Core": "[16.0.0-prerelease-2, )"
+          "Kentico.Xperience.Lucene.Admin": "[16.0.0, )",
+          "Kentico.Xperience.Lucene.Core": "[16.0.0, )"
         }
       },
       "kentico.xperience.lucene.admin": {
         "type": "Project",
         "dependencies": {
           "Kentico.Xperience.Admin": "[31.6.0, )",
-          "Kentico.Xperience.Lucene.Core": "[16.0.0-prerelease-2, )"
+          "Kentico.Xperience.Lucene.Core": "[16.0.0, )"
         }
       },
       "kentico.xperience.lucene.core": {
