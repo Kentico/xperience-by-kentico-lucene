@@ -14,9 +14,10 @@ permissions:
   contents: read
 
 env:
-  # Pinned; dependabot does not update it - bump by hand together with the image in
-  # tests/Kentico.Xperience.Lucene.Tests/Indexing/GenerationStorageStrategyStorageTests.cs
+  # Pinned; dependabot does not update them - bump by hand together with the images in
+  # tests/Kentico.Xperience.Lucene.Tests/Indexing/GenerationStorageStrategyStorageTests.cs (and S3Mock in examples/AppHost/AppHost.cs)
   AZURITE_IMAGE: mcr.microsoft.com/azure-storage/azurite:3.37.0
+  S3MOCK_IMAGE: adobe/s3mock:5.2.3
 
 # A newer push to the same pull request or branch cancels the run in progress
 concurrency:
@@ -118,14 +119,15 @@ jobs:
   # organization, repository secrets otherwise). Without it - e.g. PRs from forks - every
   # step after checkout is skipped and the job passes.
   # Runs in parallel with build_and_test: building here is faster than waiting for its output.
-  # One leg per index storage: local file system, and Azure Blob storage (Azurite) as SaaS deployments use.
+  # One leg per index storage: local file system, Azure Blob storage (Azurite) as SaaS deployments use,
+  # and Amazon S3 (Adobe S3Mock).
   e2e:
     name: E2E Tests (${{ matrix.storage }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        storage: [local, azure]
+        storage: [local, azure, s3]
     # Plain pwsh fails a step only on its last command's exit code; this fails it on any failing native command
     defaults:
       run:
@@ -162,8 +164,8 @@ jobs:
       ASPNETCORE_URLS: http://localhost:14536
       E2E_WEB_SERVER_COMMAND: dotnet run --project ../../examples/DancingGoat --configuration Release --no-build --no-launch-profile
       E2E_LUCENE_STORAGE: ${{ matrix.storage }}
-      # Azure leg: DancingGoat maps App_Data/LuceneSearch to Azurite (account settings in appsettings.CI.json)
-      DancingGoatSearch__UseAzureStorage: ${{ matrix.storage == 'azure' }}
+      # Azure and S3 legs: DancingGoat maps App_Data/LuceneSearch to the emulator (settings in appsettings.CI.json)
+      DancingGoatSearch__Storage: ${{ matrix.storage }}
 
     steps:
       - uses: actions/checkout@v7
@@ -217,6 +219,18 @@ jobs:
       - name: Start Azurite
         if: env.HAS_LICENSE == 'true' && matrix.storage == 'azure'
         run: docker run -d --name azurite -p 10000:10000 $env:AZURITE_IMAGE azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck --loose
+
+      # Bucket name matches CMSAmazonBucketName in appsettings.CI.json
+      - name: Start S3Mock
+        if: env.HAS_LICENSE == 'true' && matrix.storage == 's3'
+        run: |
+          docker run -d --name s3mock -p 9090:9090 -e COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=lucene $env:S3MOCK_IMAGE
+          # DancingGoat may rebuild the index on startup; wait until S3Mock serves requests
+          $deadline = (Get-Date).AddSeconds(60)
+          while ($true) {
+            try { Invoke-WebRequest http://127.0.0.1:9090/ -UseBasicParsing | Out-Null; break }
+            catch { if ((Get-Date) -gt $deadline) { throw 'S3Mock did not start within 60 seconds.' }; Start-Sleep -Seconds 1 }
+          }
 
       - name: Install Playwright
         if: env.HAS_LICENSE == 'true'

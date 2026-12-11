@@ -11,10 +11,11 @@ using Microsoft.Extensions.Configuration;
 //   true  (default) DancingGoat uses the machine-wide Mailpit at localhost:1025
 //   false           a Mailpit container for this run
 //
-// Lucene index storage ("Storage:UseAzurite", same sources):
-//   false (default) indexes stay on the local file system in App_Data/LuceneSearch
-//   true            an Azurite container; DancingGoat maps App_Data/LuceneSearch to Azure Blob storage
-//                   (DancingGoatSearch:UseAzureStorage), as SaaS deployments do
+// Lucene index storage ("Storage:Index", same sources; sets DancingGoatSearch:Storage):
+//   Local (default) indexes stay on the local file system in App_Data/LuceneSearch
+//   Azure           an Azurite container; DancingGoat maps App_Data/LuceneSearch to Azure Blob storage,
+//                   as SaaS deployments do
+//   S3              an Adobe S3Mock container; DancingGoat maps App_Data/LuceneSearch to Amazon S3
 
 var builder = DistributedApplication.CreateBuilder(args);
 
@@ -47,19 +48,35 @@ else
         .WaitFor(mailpit);
 }
 
-if (builder.Configuration.GetValue("Storage:UseAzurite", false))
+// Account settings come from DancingGoat's appsettings.Development.json; only the endpoints change,
+// because Aspire assigns the emulators' ports
+var indexStorage = builder.Configuration.GetValue("Storage:Index", "Local");
+if (string.Equals(indexStorage, "Azure", StringComparison.OrdinalIgnoreCase))
 {
-    // Account name and key come from DancingGoat's appsettings.Development.json (Azurite's well-known
-    // development account); only the endpoint changes, because Aspire assigns the emulator's port
     const string azuriteAccountName = "devstoreaccount1";
 
     var storage = builder.AddAzureStorage("storage").RunAsEmulator();
     var blobEndpoint = storage.GetEndpoint("blob");
 
     dancingGoat
-        .WithEnvironment("DancingGoatSearch__UseAzureStorage", "true")
+        .WithEnvironment("DancingGoatSearch__Storage", "Azure")
         .WithEnvironment("CMSAzureBlobEndPoint", ReferenceExpression.Create($"{blobEndpoint.Property(EndpointProperty.Url)}/{azuriteAccountName}"))
         .WaitFor(storage);
+}
+else if (string.Equals(indexStorage, "S3", StringComparison.OrdinalIgnoreCase))
+{
+    // Same image and bucket as CI (.github/workflows/ci.yml)
+    var s3Mock = builder.AddContainer("s3mock", "adobe/s3mock", "5.2.3")
+        .WithHttpEndpoint(targetPort: 9090)
+        .WithEnvironment("COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS", "lucene")
+        .WithHttpHealthCheck("/");
+    var s3Endpoint = s3Mock.GetEndpoint("http");
+
+    // An IP host: the AWS SDK addresses buckets by path for IP endpoints, by subdomain for host names
+    dancingGoat
+        .WithEnvironment("DancingGoatSearch__Storage", "S3")
+        .WithEnvironment("CMSAmazonRestApiEndPoint", ReferenceExpression.Create($"http://127.0.0.1:{s3Endpoint.Property(EndpointProperty.Port)}"))
+        .WaitFor(s3Mock);
 }
 
 if (!builder.Configuration.GetValue("Sql:UseExistingServer", true))

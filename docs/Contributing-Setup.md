@@ -97,7 +97,7 @@ With `ADMIN_CLIENT_HTTPS=true`, `webpack.config.js` exports the development cert
 
 ### End-to-end tests
 
-Playwright tests live in `tests/e2e` and require a licensed database. See the [e2e README](../tests/e2e/README.md) for browser setup and commands. The README also covers running them with indexes in Azure Blob storage (Azurite). Run `npm ci` in the affected client/e2e folder to install dependencies. The sample's `.npmrc` skips install scripts; before its first accessibility scan, run `npm rebuild chromedriver --ignore-scripts=false` in `examples/DancingGoat`.
+Playwright tests live in `tests/e2e` and require a licensed database. See the [e2e README](../tests/e2e/README.md) for browser setup and commands. The README also covers running them with indexes in Azure Blob storage (Azurite) or Amazon S3 (Adobe S3Mock). Run `npm ci` in the affected client/e2e folder to install dependencies. The sample's `.npmrc` skips install scripts; before its first accessibility scan, run `npm rebuild chromedriver --ignore-scripts=false` in `examples/DancingGoat`.
 
 ## Custom object types
 
