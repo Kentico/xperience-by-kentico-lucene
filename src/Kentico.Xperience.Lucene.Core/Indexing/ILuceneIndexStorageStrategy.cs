@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 
 using CmsDirectory = CMS.IO.Directory;
 using CmsDirectoryInfo = CMS.IO.DirectoryInfo;
+using CmsFile = CMS.IO.File;
 using CmsPath = CMS.IO.Path;
 
 namespace Kentico.Xperience.Lucene.Core.Indexing;
@@ -133,6 +134,12 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
     /// place; renaming the index first opened a window where a reader saw a published index without its
     /// published taxonomy.
     /// </para>
+    /// <para>
+    /// Folder checks use <see cref="FolderExists"/> and renames use <see cref="MoveFolder"/> instead of
+    /// <c>CMS.IO.Directory.Exists</c> and <c>Move</c>. Kentico's Azure Blob storage provider matches a folder
+    /// by name prefix, so <c>i-g0000001-p_True</c> "exists" once <c>i-g0000001-p_True_taxonomy</c> does,
+    /// and the index rename after the taxonomy rename would fail with "already exists".
+    /// </para>
     /// </remarks>
     public void PublishIndex(IndexStorageModel storage)
     {
@@ -153,7 +160,7 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
             string publishedPath = FormatPath(root, storage.Generation, true);
             string publishedTaxonomyPath = FormatTaxonomyPath(root, storage.Generation, true);
 
-            if (!CmsDirectory.Exists(storage.Path))
+            if (!FolderExists(storage.Path))
             {
                 Trace.WriteLine($"P={storage.Path}: nothing to publish", $"GenerationStorageStrategy.{nameof(PublishIndex)}");
                 return;
@@ -165,7 +172,7 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
             MoveToTrashWithRetry(root, publishedTaxonomyPath, $"{storage.Generation:0000000}_published_taxon");
 
             bool taxonomyMoved = false;
-            if (CmsDirectory.Exists(sourceTaxonomyPath))
+            if (FolderExists(sourceTaxonomyPath))
             {
                 MoveWithRetry(sourceTaxonomyPath, publishedTaxonomyPath);
                 taxonomyMoved = true;
@@ -183,7 +190,7 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
                 {
                     try
                     {
-                        CmsDirectory.Move(publishedTaxonomyPath, sourceTaxonomyPath);
+                        MoveFolder(publishedTaxonomyPath, sourceTaxonomyPath);
                     }
                     catch (IOException rollbackEx)
                     {
@@ -206,11 +213,112 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
 
 
     /// <summary>
+    /// Indicates whether a folder with exactly this name exists in its parent folder.
+    /// </summary>
+    /// <remarks>
+    /// Use instead of <c>CMS.IO.Directory.Exists</c> for generation folders. Kentico's Azure Blob storage
+    /// provider lists blobs with the path as a prefix (no trailing slash), so it reports
+    /// <c>i-g0000001-p_True</c> as existing when only <c>i-g0000001-p_True_taxonomy</c> does. Listing the
+    /// parent's subfolders is exact on every provider. Names compare ignoring case: Azure lowercases paths.
+    /// </remarks>
+    internal static bool FolderExists(string path)
+    {
+        string normalized = path.Replace('\\', '/').TrimEnd('/');
+        string root = GetParentPath(normalized);
+        if (root.Length == 0 || !CmsDirectory.Exists(root))
+        {
+            return false;
+        }
+
+        return ContainsFolder(CmsDirectory.GetDirectories(root), GetFolderName(normalized));
+    }
+
+
+    /// <summary>
+    /// Indicates whether one of the paths ends with exactly the given folder name, ignoring case.
+    /// </summary>
+    internal static bool ContainsFolder(IEnumerable<string> folderPaths, string name) =>
+        folderPaths.Any(x => string.Equals(GetFolderName(x), name, StringComparison.OrdinalIgnoreCase));
+
+
+    /// <summary>
+    /// Gets the last segment of a folder or file path. Accepts either separator and a trailing separator.
+    /// </summary>
+    internal static string GetFolderName(string path)
+    {
+        string trimmed = path.TrimEnd('/', '\\');
+        int separator = trimmed.LastIndexOfAny(['/', '\\']);
+
+        return separator < 0 ? trimmed : trimmed[(separator + 1)..];
+    }
+
+
+    /// <summary>
+    /// Renames a generation folder.
+    /// </summary>
+    /// <remarks>
+    /// On local storage this is <c>CMS.IO.Directory.Move</c>, an atomic rename. On external storage it copies
+    /// the folder's files and then deletes the source, as the provider's own move does, but it checks the
+    /// destination with <see cref="FolderExists"/>. Kentico's Azure provider refuses to move to
+    /// <c>i-g0000001-p_True</c> when <c>i-g0000001-p_True_taxonomy</c> exists, because its existence check
+    /// matches by name prefix. Generation folders hold only files. A failed copy removes the partial
+    /// destination and leaves the source intact.
+    /// </remarks>
+    private static void MoveFolder(string source, string destination)
+    {
+        if (!CMS.IO.StorageHelper.IsExternalStorage(source))
+        {
+            CmsDirectory.Move(source, destination);
+            return;
+        }
+
+        if (!FolderExists(source))
+        {
+            throw new DirectoryNotFoundException($"Path '{source}' does not exist.");
+        }
+
+        if (FolderExists(destination))
+        {
+            throw new IOException($"Path '{destination}' already exists.");
+        }
+
+        CmsDirectory.CreateDirectory(destination);
+        try
+        {
+            foreach (string file in CmsDirectory.GetFiles(source))
+            {
+                CmsFile.Copy(file, CmsPath.Combine(destination, GetFolderName(file)));
+            }
+        }
+        catch
+        {
+            TryDeleteFolder(destination);
+            throw;
+        }
+
+        CmsDirectory.Delete(source, true);
+    }
+
+
+    private static void TryDeleteFolder(string path)
+    {
+        try
+        {
+            CmsDirectory.Delete(path, true);
+        }
+        catch (IOException)
+        {
+            // Best effort: the next publish moves a leftover destination to the trash first.
+        }
+    }
+
+
+    /// <summary>
     /// Moves a folder, if it exists, into the trash folder under a unique name, retrying a locked folder.
     /// </summary>
     private void MoveToTrashWithRetry(string root, string folder, string label)
     {
-        if (!CmsDirectory.Exists(folder))
+        if (!FolderExists(folder))
         {
             return;
         }
@@ -265,7 +373,7 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
         {
             try
             {
-                CmsDirectory.Move(source, destination);
+                MoveFolder(source, destination);
                 return;
             }
             catch (IOException ioex)
@@ -325,7 +433,7 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
             string label = $"{generation:0000000}_{(published ? "published" : "unpublished")}";
 
             string? delPath = null;
-            if (CmsDirectory.Exists(path))
+            if (FolderExists(path))
             {
                 delPath = GetTrashPath(root, label);
                 try
@@ -341,7 +449,7 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(taxonomyPath) && CmsDirectory.Exists(taxonomyPath))
+            if (!string.IsNullOrWhiteSpace(taxonomyPath) && FolderExists(taxonomyPath))
             {
                 string delPathTaxon = GetTrashPath(root, $"{label}_taxon");
                 try
@@ -357,7 +465,8 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
                     // restore index
                     if (delPath is not null)
                     {
-                        CmsDirectory.Move(delPath, path);
+                        // Its taxonomy folder is still in place, so the exact-name move is needed on Azure.
+                        MoveFolder(delPath, path);
                     }
                     return false;
                 }
@@ -392,7 +501,7 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
             .Select(ParseIndexStorageModel)
             .Where(x => x.Success && x.Result!.Generation == generation && !string.IsNullOrWhiteSpace(x.Result.TaxonomyName))
             .Select(x => x.Result!)
-            .Where(x => !CmsDirectory.Exists(FormatPath(root, x.Generation, x.IsPublished)))
+            .Where(x => !FolderExists(FormatPath(root, x.Generation, x.IsPublished)))
             .ToList();
 
         foreach (var stray in strays)

@@ -10,6 +10,11 @@ using Microsoft.Extensions.Configuration;
 // Mailpit ("Mail:UseExistingServer", same sources):
 //   true  (default) DancingGoat uses the machine-wide Mailpit at localhost:1025
 //   false           a Mailpit container for this run
+//
+// Lucene index storage ("Storage:UseAzurite", same sources):
+//   false (default) indexes stay on the local file system in App_Data/LuceneSearch
+//   true            an Azurite container; DancingGoat maps App_Data/LuceneSearch to Azure Blob storage
+//                   (DancingGoatSearch:UseAzureStorage), as SaaS deployments do
 
 var builder = DistributedApplication.CreateBuilder(args);
 
@@ -40,6 +45,21 @@ else
         .WithEnvironment("SmtpOptions__Server__Host", mailpit.GetEndpoint("smtp").Property(EndpointProperty.Host))
         .WithEnvironment("SmtpOptions__Server__Port", mailpit.GetEndpoint("smtp").Property(EndpointProperty.Port))
         .WaitFor(mailpit);
+}
+
+if (builder.Configuration.GetValue("Storage:UseAzurite", false))
+{
+    // Account name and key come from DancingGoat's appsettings.Development.json (Azurite's well-known
+    // development account); only the endpoint changes, because Aspire assigns the emulator's port
+    const string azuriteAccountName = "devstoreaccount1";
+
+    var storage = builder.AddAzureStorage("storage").RunAsEmulator();
+    var blobEndpoint = storage.GetEndpoint("blob");
+
+    dancingGoat
+        .WithEnvironment("DancingGoatSearch__UseAzureStorage", "true")
+        .WithEnvironment("CMSAzureBlobEndPoint", ReferenceExpression.Create($"{blobEndpoint.Property(EndpointProperty.Url)}/{azuriteAccountName}"))
+        .WaitFor(storage);
 }
 
 if (!builder.Configuration.GetValue("Sql:UseExistingServer", true))
