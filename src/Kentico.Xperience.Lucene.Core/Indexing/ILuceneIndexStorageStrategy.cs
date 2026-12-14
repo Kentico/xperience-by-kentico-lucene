@@ -287,7 +287,9 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
         {
             foreach (string file in CmsDirectory.GetFiles(source))
             {
-                CmsFile.Copy(file, CmsPath.Combine(destination, GetFolderName(file)));
+                // Overwrite: the destination is new, but Kentico's Amazon S3 provider keeps "exists" cached for the
+                // files of a folder it deleted earlier in the same request, and a plain copy skips "existing" files.
+                CmsFile.Copy(file, CmsPath.Combine(destination, GetFolderName(file)), true);
             }
         }
         catch

@@ -17,6 +17,7 @@
     <Using Include="AutoFixture" />
     <PackageReference Include="Kentico.Xperience.WebApp" />
     <PackageReference Include="Kentico.Xperience.Admin" />
+    <PackageReference Include="Kentico.Xperience.AmazonStorage" />
     <PackageReference Include="Kentico.Xperience.AzureStorage" />
   </ItemGroup>
 

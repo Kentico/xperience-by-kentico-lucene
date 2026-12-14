@@ -44,21 +44,35 @@ The `build_and_test` CI job runs static checks and the Release build/tests for e
 
 The rebuild hook must match the Rebuild Hook of the `DancingGoatGlobal` index stored in the CI repository.
 
-## Azure Blob storage
+## Shared index storage
 
-SaaS deployments store indexes in Azure Blob storage, and Kentico's Azure provider behaves differently from
-the local file system. CI runs the e2e job twice: `local` and `azure` (Azurite). To run the Azure mode locally,
-start Azurite and DancingGoat with `DancingGoatSearch:UseAzureStorage` set to `true`, then run the tests with
-`E2E_LUCENE_STORAGE=azure`:
+Deployments store indexes in shared storage: Azure Blob storage (all SaaS deployments) or Amazon S3. Kentico's
+providers for both behave differently from the local file system. CI runs the e2e job three times: `local`,
+`azure` (Azurite) and `s3` (Adobe S3Mock). To run a shared storage mode locally, start its emulator and
+DancingGoat with `DancingGoatSearch:Storage` set to `Azure` or `S3`, then run the tests with the matching
+`E2E_LUCENE_STORAGE`:
 
 ```powershell
 docker run -d --rm --name lucene-azurite -p 10000:10000 mcr.microsoft.com/azure-storage/azurite:3.37.0 azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck --loose
-$env:DancingGoatSearch__UseAzureStorage = 'true'
+$env:DancingGoatSearch__Storage = 'Azure'
 $env:E2E_LUCENE_STORAGE = 'azure'
 npm test
 ```
 
-The Azurite account settings (`CMSAzureAccountName`, `CMSAzureSharedKey`, `CMSAzureBlobEndPoint`) are in
-DancingGoat's `appsettings.Development.json` and `appsettings.CI.json`, with `UseAzureStorage` off by default.
-The key is Azurite's public development key. With Aspire, set `Storage:UseAzurite` to `true` in the AppHost
-settings instead of starting Azurite and DancingGoat yourself.
+```powershell
+docker run -d --rm --name lucene-s3mock -p 9090:9090 -e COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=lucene adobe/s3mock:5.2.3
+$env:DancingGoatSearch__Storage = 'S3'
+$env:E2E_LUCENE_STORAGE = 's3'
+npm test
+```
+
+The emulator settings are in DancingGoat's `appsettings.Development.json` and `appsettings.CI.json`, with
+`Storage` set to `Local` by default:
+
+- `CMSAzureAccountName`, `CMSAzureSharedKey`, `CMSAzureBlobEndPoint`: Azurite's public development account.
+- `CMSAmazonAccessKeyID`, `CMSAmazonAccessKey`, `CMSAmazonBucketName`, `CMSAmazonRestApiEndPoint`: S3Mock,
+  which accepts any key. DancingGoat also copies the endpoint to `AWS_ENDPOINT_URL_S3`: Kentico's provider
+  sends only its first request to `CMSAmazonRestApiEndPoint`.
+
+With Aspire, set `Storage:Index` to `Azure` or `S3` in the AppHost settings instead of starting the emulator
+and DancingGoat yourself.

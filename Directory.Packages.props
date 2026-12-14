@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Kentico.Xperience.Admin" Version="31.6.0" />
+    <PackageVersion Include="Kentico.Xperience.AmazonStorage" Version="31.6.0" />
     <PackageVersion Include="Kentico.Xperience.Azurestorage" Version="31.6.0" />
     <PackageVersion Include="Kentico.Xperience.Cloud" Version="31.6.0" />
     <PackageVersion Include="Kentico.Xperience.Core" Version="31.6.0" />

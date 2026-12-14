@@ -36,7 +36,8 @@ async function rebuildAndWaitForResults(page: Page): Promise<void> {
   expect(response.status()).toBe(202);
 
   // Publishing moves the new generation's taxonomy and index folders into place. On Azure Blob storage
-  // it used to fail for every faceted index, leaving search unavailable.
+  // it used to fail for every faceted index, leaving search unavailable; on Amazon S3 a republish could
+  // skip copying files.
   await expect
     .poll(
       async () => {

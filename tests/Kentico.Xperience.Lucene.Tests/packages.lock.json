@@ -34,6 +34,17 @@
           "NJsonSchema": "11.6.1"
         }
       },
+      "Kentico.Xperience.AmazonStorage": {
+        "type": "Direct",
+        "requested": "[31.6.0, )",
+        "resolved": "31.6.0",
+        "contentHash": "a6CQ4pWmfhfwdApap8W782Ng6AwsYpGqsua+mhoX2UGrZmHoNV8J9aDS5YaJluu/4qWERKsGAIqxu/bhrS5gfw==",
+        "dependencies": {
+          "AWSSDK.Core": "3.7.501.1",
+          "AWSSDK.S3": "3.7.511.8",
+          "Kentico.Xperience.Core": "31.6.0"
+        }
+      },
       "Kentico.Xperience.AzureStorage": {
         "type": "Direct",
         "requested": "[31.6.0, )",
@@ -138,6 +149,19 @@
         "contentHash": "XeBxh0h/73+MWFsGfeMwiK7xbzAK3YeHFdUIrMH1P90amIrDFD/vUDIrPlF3CixqaMH5MRIUvT6Ux+2zvhJ3SA==",
         "dependencies": {
           "AngleSharp": "[1.5.0, 2.0.0)"
+        }
+      },
+      "AWSSDK.Core": {
+        "type": "Transitive",
+        "resolved": "3.7.501.1",
+        "contentHash": "VZR0LRAawpn5FQwXNPzhOO8DHhfffhBSvcSZT1d0ctcZ+kmsz3tzTArZnTQ9Haf/TNEqNLzKupHfjV2ndWAL4A=="
+      },
+      "AWSSDK.S3": {
+        "type": "Transitive",
+        "resolved": "3.7.511.8",
+        "contentHash": "QLHt7ucegMurWnwB3GomMeP6DiCG033aEittRiabMGnTOMZ5xyu7tbmTkqs3ZU5tBz4AK53Ak8WJkF+kk+s4Tw==",
+        "dependencies": {
+          "AWSSDK.Core": "[3.7.501.1, 4.0.0)"
         }
       },
       "Azure.AI.OpenAI": {

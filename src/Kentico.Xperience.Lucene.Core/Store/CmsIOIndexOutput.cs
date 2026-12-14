@@ -29,7 +29,7 @@ internal class CmsIOIndexOutput : BufferedIndexOutput
     public CmsIOIndexOutput(string path)
         : base()
     {
-        stream = CmsFileStream.New(path, CmsFileMode.Create, CmsFileAccess.Write, CmsFileShare.None);
+        stream = OpenStream(path);
         bytesWritten = 0;
     }
 
@@ -42,9 +42,18 @@ internal class CmsIOIndexOutput : BufferedIndexOutput
     public CmsIOIndexOutput(string path, int bufferSize)
         : base(bufferSize)
     {
-        stream = CmsFileStream.New(path, CmsFileMode.Create, CmsFileAccess.Write, CmsFileShare.None);
+        stream = OpenStream(path);
         bytesWritten = 0;
     }
+
+
+    /// <remarks>
+    /// Read-write although the file is only written. When the file already exists (Lucene rewrites
+    /// <c>segments.gen</c> on every commit), Kentico's Amazon S3 provider buffers it in a temporary file opened
+    /// with the requested access and uploads that file on dispose, which fails for a write-only stream.
+    /// </remarks>
+    private static CmsFileStream OpenStream(string path) =>
+        CmsFileStream.New(path, CmsFileMode.Create, CmsFileAccess.ReadWrite, CmsFileShare.None);
 
 
     /// <summary>
