@@ -9,6 +9,10 @@ public interface ILuceneConfigurationStorageService
     /// <summary>
     /// Tries to create a new index configuration.
     /// </summary>
+    /// <remarks>
+    /// Language names are not validated here. Use content language code names (for example <c>en</c>, not the culture
+    /// code <c>en-US</c>). <see cref="ILuceneClient.Rebuild"/> fails for an index with a language that doesn't exist.
+    /// </remarks>
     /// <param name="configuration">The <see cref="LuceneIndexModel"/> to be created.</param>
     /// <returns><see cref="bool"/> indication whether the creation was successful.</returns>
     public bool TryCreateIndex(LuceneIndexModel configuration);
@@ -17,6 +21,10 @@ public interface ILuceneConfigurationStorageService
     /// <summary>
     /// Tries to edit an existing index configuration.
     /// </summary>
+    /// <remarks>
+    /// Language names are not validated here. Use content language code names (for example <c>en</c>, not the culture
+    /// code <c>en-US</c>). <see cref="ILuceneClient.Rebuild"/> fails for an index with a language that doesn't exist.
+    /// </remarks>
     /// <param name="configuration">The <see cref="LuceneIndexModel"/> to be edited.</param>
     /// <returns><see cref="bool"/> indication whether the editation was successful.</returns>
     public Task<bool> TryEditIndexAsync(LuceneIndexModel configuration);
