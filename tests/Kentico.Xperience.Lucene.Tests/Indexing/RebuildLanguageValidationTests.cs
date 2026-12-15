@@ -92,6 +92,22 @@ public class RebuildLanguageValidationTests : UnitTests
     }
 
 
+    [Test]
+    public async Task Rebuild_WhenCancelled_DoesNotResetIndex()
+    {
+        var client = CreateClient(CreateIndex("en"), existingLanguages: ["en"]);
+
+        await Assert.ThatAsync(() => client.Rebuild(IndexName, new CancellationToken(canceled: true)),
+            Throws.InstanceOf<OperationCanceledException>());
+
+        Assert.Multiple(() =>
+        {
+            indexService.DidNotReceive().ResetIndex(Arg.Any<LuceneIndex>());
+            webFarmService.DidNotReceive().CreateTask(Arg.Any<WebFarmTaskBase>());
+        });
+    }
+
+
     private static LuceneIndex CreateIndex(params string[] languageNames) => new(
         new LuceneIndexModel
         {

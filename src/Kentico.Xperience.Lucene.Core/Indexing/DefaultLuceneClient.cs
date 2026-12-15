@@ -209,6 +209,9 @@ internal class DefaultLuceneClient : ILuceneClient
         // which runs after the reset has already removed the published generation on every server.
         await EnsureIndexLanguagesExist(luceneIndex);
 
+        // Last point to stop without changing anything: the resets below clear the published generation.
+        cancellationToken?.ThrowIfCancellationRequested();
+
         // Clear statistics cache so listing displays updated data after rebuild
         cacheAccessor.Remove(CACHEKEY_STATISTICS);
 
