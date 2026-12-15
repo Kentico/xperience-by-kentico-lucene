@@ -22,6 +22,17 @@ public sealed class LuceneIndexModel
 
 
     /// <summary>
+    /// The <see cref="LuceneIndexItemInfo.LuceneIndexItemDisplayName"/>, shown in the admin UI. Empty when no display name
+    /// is set, for example for indexes created before display names existed. Whitespace is trimmed.
+    /// </summary>
+    public string DisplayName
+    {
+        get;
+        set => field = value?.Trim() ?? "";
+    } = "";
+
+
+    /// <summary>
     /// The collection of <see cref="ContentLanguageInfo.ContentLanguageName"/> names associated with the index, derived from <see cref="LuceneIndexLanguageItemInfo.LuceneIndexLanguageItemName"/>.
     /// </summary>
     public IEnumerable<string> LanguageNames { get; set; } = Enumerable.Empty<string>();
@@ -90,6 +101,7 @@ public sealed class LuceneIndexModel
     {
         Id = index.LuceneIndexItemId;
         IndexName = index.LuceneIndexItemIndexName;
+        DisplayName = index.LuceneIndexItemDisplayName;
         RebuildHook = index.LuceneIndexItemRebuildHook;
         StrategyName = index.LuceneIndexItemStrategyName;
         AnalyzerName = index.LuceneIndexItemAnalyzerName;

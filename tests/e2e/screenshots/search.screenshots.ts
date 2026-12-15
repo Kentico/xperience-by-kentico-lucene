@@ -5,5 +5,5 @@ import { openCoffeeSearchWhenReady } from "../shared/search";
 test("DancingGoat search results", async ({ page }) => {
   await openCoffeeSearchWhenReady(page);
   await expect(page.locator(".search-result").first()).toBeVisible();
-  await capture(page, "dancing-goat-search-results", { fullHeight: 6000 });
+  await capture(page, "dancing-goat-search-results-page", { fullHeight: 6000 });
 });

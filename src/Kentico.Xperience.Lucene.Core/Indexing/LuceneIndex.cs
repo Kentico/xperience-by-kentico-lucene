@@ -23,6 +23,11 @@ public sealed class LuceneIndex
     public string IndexName { get; }
 
 
+    /// <summary>
+    /// The human-readable name of the Lucene index shown in the admin UI. Empty when no display name is set.
+    /// </summary>
+    public string DisplayName { get; }
+
 
     /// <summary>
     /// The Language used on the WebSite on the Channel which is indexed.
@@ -67,6 +72,7 @@ public sealed class LuceneIndex
     {
         Identifier = indexConfiguration.Id;
         IndexName = indexConfiguration.IndexName;
+        DisplayName = indexConfiguration.DisplayName;
         LanguageNames = [.. indexConfiguration.LanguageNames];
         UseLanguageFallbacks = indexConfiguration.UseLanguageFallbacks;
         IncludedReusableContentTypes = [.. indexConfiguration.ReusableContentTypeNames];

@@ -12,8 +12,23 @@ async function openIndex(page: Page): Promise<void> {
   const indexRow = page.getByRole("row").filter({
     has: page.getByRole("cell", { name: indexName, exact: true }),
   });
-  await indexRow.getByRole("link").click();
-  await expect(page.getByLabel("Index Name")).toHaveValue(indexName);
+  await indexRow.getByRole("link").first().click();
+  await page
+    .getByTestId("side-navigation-vertical-menu")
+    .getByRole("link", { name: "Configuration", exact: true })
+    .click();
+  await expect(
+    page
+      .getByTestId("config-settings")
+      .getByText(indexName, { exact: true })
+      .last(),
+  ).toBeVisible();
+}
+
+async function usesLanguageFallbacks(page: Page): Promise<boolean> {
+  const languages = page.getByTestId("config-languages");
+  await expect(languages).toContainText(/Language fallbacks\s*(Used|Not used)/);
+  return !(await languages.innerText()).includes("Not used");
 }
 
 async function setLanguageFallbacks(
@@ -21,17 +36,24 @@ async function setLanguageFallbacks(
   useLanguageFallbacks: boolean,
 ): Promise<void> {
   await openIndex(page);
-  const checkbox = page.getByLabel("Use language fallbacks");
-  if ((await checkbox.isChecked()) !== useLanguageFallbacks) {
-    await page.getByTestId("UseLanguageFallbacks").click();
+  if ((await usesLanguageFallbacks(page)) !== useLanguageFallbacks) {
+    await page
+      .getByRole("button", { name: "Edit languages", exact: true })
+      .click();
+    const panel = page.getByTestId("config-panel");
+    const checkbox = panel.getByRole("checkbox", {
+      name: "Use language fallbacks",
+    });
+    await checkbox.press("Space");
+    await expect(checkbox).toBeChecked({ checked: useLanguageFallbacks });
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(
+      page.getByText(/^Index edited\. Saving does not rebuild the index\./),
+    ).toBeVisible();
+    await expect(panel).toHaveCount(0);
   }
-  await expect(checkbox).toBeChecked({ checked: useLanguageFallbacks });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Index edited", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Use language fallbacks")).toBeChecked({
-    checked: useLanguageFallbacks,
-  });
+  expect(await usesLanguageFallbacks(page)).toBe(useLanguageFallbacks);
 }
 
 async function rebuildIndex(page: Page): Promise<void> {
@@ -88,9 +110,7 @@ test("Spanish-only search excludes English content when language fallbacks are d
     "The SpanishPages rebuild hook must be configured.",
   ).not.toBe("");
   await openIndex(page);
-  const originalUseLanguageFallbacks = await page
-    .getByLabel("Use language fallbacks")
-    .isChecked();
+  const originalUseLanguageFallbacks = await usesLanguageFallbacks(page);
 
   try {
     await test.step("English-only content is searchable with fallbacks enabled", async () => {
