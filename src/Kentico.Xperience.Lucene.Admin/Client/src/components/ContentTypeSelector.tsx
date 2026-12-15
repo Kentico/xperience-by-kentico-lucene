@@ -39,6 +39,20 @@ const MAX_OPTIONS_HEIGHT = "16rem";
 const OPTION_SELECTOR = '[data-testid="content-type-option"] > *';
 
 /**
+ * Running animations that move the element, such as a side panel sliding in. The drop-down
+ * (Popper) computes its position once and recomputes only on scroll or resize, so a list opened
+ * mid-animation stays where the panel was, off screen.
+ */
+const runningAncestorAnimations = (element: Element): Animation[] =>
+  document.getAnimations().filter((animation) => {
+    const target =
+      animation.effect instanceof KeyframeEffect
+        ? animation.effect.target
+        : null;
+    return animation.playState === "running" && !!target?.contains(element);
+  });
+
+/**
  * Searchable multi-select. The option list is a native anchored drop-down that opens
  * when the search box is focused or typed in, overlays the page without moving other
  * controls, and closes on Escape, an outside click or when focus leaves the selector.
@@ -95,8 +109,19 @@ export const ContentTypeSelector = ({
   };
 
   const openList = (): void => {
-    setMenuWidth(anchor.current?.offsetWidth);
-    setOpen(true);
+    const element = anchor.current;
+    setMenuWidth(element?.offsetWidth);
+    const moving = element ? runningAncestorAnimations(element) : [];
+    if (moving.length === 0) {
+      setOpen(true);
+      return;
+    }
+    // Open once the container stops moving, if the selector still has focus.
+    void Promise.allSettled(moving.map((a) => a.finished)).then(() => {
+      if (root.current?.contains(document.activeElement)) {
+        setOpen(true);
+      }
+    });
   };
 
   const close = (): void => {

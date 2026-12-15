@@ -56,7 +56,7 @@ internal class DefaultLuceneConfigurationStorageService : ILuceneConfigurationSt
         var newInfo = new LuceneIndexItemInfo()
         {
             LuceneIndexItemIndexName = configuration.IndexName ?? string.Empty,
-            LuceneIndexItemDisplayName = configuration.DisplayName ?? string.Empty,
+            LuceneIndexItemDisplayName = configuration.DisplayName?.Trim() ?? string.Empty,
             LuceneIndexItemStrategyName = configuration.StrategyName ?? string.Empty,
             LuceneIndexItemAnalyzerName = configuration.AnalyzerName ?? string.Empty,
             LuceneIndexItemUseLanguageFallbacks = configuration.UseLanguageFallbacks,
@@ -234,7 +234,7 @@ internal class DefaultLuceneConfigurationStorageService : ILuceneConfigurationSt
         indexInfo.LuceneIndexItemAnalyzerName = configuration.AnalyzerName ?? string.Empty;
         indexInfo.LuceneIndexItemUseLanguageFallbacks = configuration.UseLanguageFallbacks;
         // The code name is immutable after creation: it names the index storage and is referenced by application code.
-        indexInfo.LuceneIndexItemDisplayName = configuration.DisplayName ?? string.Empty;
+        indexInfo.LuceneIndexItemDisplayName = configuration.DisplayName?.Trim() ?? string.Empty;
 
         await indexProvider.SetAsync(indexInfo, CancellationToken.None);
 

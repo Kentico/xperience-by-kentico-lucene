@@ -27,6 +27,10 @@ import {
 } from "@kentico/xperience-admin-components";
 import * as React from "react";
 import { ContentTypeSelector } from "../components/ContentTypeSelector";
+import {
+  hasDisplayName,
+  NoDisplayNameTag,
+} from "../components/IndexDisplayName";
 import { RemoveButton } from "../components/RemoveButton";
 import { useCommandResult } from "../hooks/useCommandResult";
 import type {
@@ -191,6 +195,33 @@ const CodeNameValue = ({
     </span>
   </div>
 );
+
+// An index without a display name says so instead of echoing its code name, which is shown next to it.
+const DisplayNameValue = ({
+  displayName,
+}: {
+  readonly displayName: string;
+}): React.JSX.Element =>
+  hasDisplayName(displayName) ? (
+    <TextWithLabel label="Display name" value={displayName} />
+  ) : (
+    <div data-testid="config-display-name-not-set">
+      <div
+        style={{
+          ...secondaryText,
+          fontSize: 14,
+          lineHeight: "16px",
+          marginBottom: Spacing.XS,
+        }}
+      >
+        Display name
+      </div>
+      <span style={nameCodeRow}>
+        <span style={{ ...secondaryText, fontStyle: "italic" }}>Not set</span>
+        <NoDisplayNameTag />
+      </span>
+    </div>
+  );
 
 const ReadOnlyList = ({
   label,
@@ -567,7 +598,7 @@ export const IndexConfigurationTemplate = (
               label="Display name"
               value={draft.displayName}
               disabled={busy}
-              explanationText="Shown in the administration only. Leave empty to use the code name."
+              explanationText="Optional. Shown in the administration only. When empty, the code name is shown with a No display name tag."
               onChange={(e) => {
                 update({ displayName: e.target.value });
               }}
@@ -854,7 +885,7 @@ export const IndexConfigurationTemplate = (
           }}
         >
           <div style={valueGrid}>
-            <TextWithLabel label="Display name" value={config.displayName} />
+            <DisplayNameValue displayName={config.displayName} />
             <CodeNameValue label="Code name" value={config.indexName} />
             <TextWithLabel
               label="Indexing strategy"

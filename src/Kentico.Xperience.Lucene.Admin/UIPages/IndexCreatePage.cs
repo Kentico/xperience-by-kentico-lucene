@@ -212,7 +212,7 @@ public partial class IndexCreatePage : Page<IndexWizardClientProperties>
         var model = new LuceneIndexModel
         {
             IndexName = arguments.IndexName.Trim(),
-            DisplayName = arguments.DisplayName.Trim(),
+            DisplayName = arguments.DisplayName?.Trim() ?? "",
             LanguageNames = arguments.Languages,
             UseLanguageFallbacks = arguments.UseLanguageFallbacks,
             AnalyzerName = arguments.AnalyzerName,

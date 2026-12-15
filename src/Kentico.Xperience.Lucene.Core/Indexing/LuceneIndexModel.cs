@@ -22,13 +22,13 @@ public sealed class LuceneIndexModel
 
 
     /// <summary>
-    /// The name shown in the admin UI. Falls back to <see cref="IndexName"/> when empty, so indexes created
-    /// before display names existed keep working.
+    /// The <see cref="LuceneIndexItemInfo.LuceneIndexItemDisplayName"/>, shown in the admin UI. Empty when no display name
+    /// is set, for example for indexes created before display names existed. Whitespace is trimmed.
     /// </summary>
     public string DisplayName
     {
-        get => string.IsNullOrWhiteSpace(field) ? IndexName : field;
-        set;
+        get;
+        set => field = value?.Trim() ?? "";
     } = "";
 
 

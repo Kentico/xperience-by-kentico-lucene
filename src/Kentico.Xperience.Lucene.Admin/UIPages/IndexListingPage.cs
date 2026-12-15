@@ -146,12 +146,12 @@ public class IndexListingPage : ListingPage
 
             var index = indexManager.GetIndex(conversionService.GetInteger(row.Identifier, 0));
 
-            // Indexes created before display names existed have none stored; show the code name instead.
+            // Indexes without a display name (all indexes created before display names existed) say so; the code
+            // name is in the next column.
             if (displayColIndex >= 0 && cells[displayColIndex] is StringCell displayCell
-                && string.IsNullOrWhiteSpace(displayCell.Value?.ToString())
-                && index is not null)
+                && string.IsNullOrWhiteSpace(displayCell.Value?.ToString()))
             {
-                displayCell.Value = index.DisplayName;
+                displayCell.Value = LuceneIndexDisplayName.NOT_SET;
             }
 
             // The placeholder cells hold the row GUID until replaced, so never leave them unchanged.

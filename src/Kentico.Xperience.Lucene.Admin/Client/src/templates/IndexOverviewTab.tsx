@@ -37,6 +37,7 @@ import {
 } from "@kentico/xperience-admin-components";
 import * as React from "react";
 import { useCommandResult } from "../hooks/useCommandResult";
+import { IndexDisplayName } from "../components/IndexDisplayName";
 import type {
   DiagnosticsPageArguments,
   DiagnosticsRunArguments,
@@ -1088,7 +1089,10 @@ const OverviewContent = (): React.JSX.Element => {
             <Stack spacing={Spacing.XS}>
               <SectionHeading level={1} size={HeadlineSize.L}>
                 <span data-testid="overview-display-name">
-                  {summary.displayName}
+                  <IndexDisplayName
+                    displayName={summary.displayName}
+                    indexName={summary.indexName}
+                  />
                 </span>
               </SectionHeading>
               <span style={codeStyle}>

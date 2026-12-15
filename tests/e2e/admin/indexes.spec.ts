@@ -304,6 +304,56 @@ test.describe("Lucene index administration", () => {
     await expect(create).toBeEnabled();
   });
 
+  test("wizard sends language fallbacks off when unchecked and reviews them as Not used", async ({
+    page,
+  }) => {
+    const sent: string[] = [];
+    await page.route("**/api/cmd", async (route) => {
+      const body = route.request().postData() ?? "";
+      const command = /name="command"\r\n\r\n([^\r]+)/.exec(body)?.[1];
+      if (command !== "CreateIndex") {
+        await route.fallback();
+        return;
+      }
+      // Capture the request and fail it so no index is created.
+      sent.push(body);
+      await route.fulfill({
+        json: {
+          commandName: null,
+          messages: [],
+          result: { success: false, indexId: 0, errors: ["Not created."] },
+        },
+      });
+    });
+
+    const indexes = new LuceneIndexesPage(page);
+    await indexes.openWizard();
+    await page.getByLabel("Code name").fill(`Wizard.Fallbacks.${Date.now()}`);
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await new CreateWizard(page).selectReusable(["Coffee product"]);
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await indexes.selectWizardCheckbox("Languages");
+    const fallbacks = page.getByRole("checkbox", {
+      name: "Use language fallbacks",
+    });
+    // New indexes use fallbacks unless the editor turns them off.
+    await expect(fallbacks).toBeChecked();
+    await fallbacks.press("Space");
+    await expect(fallbacks).not.toBeChecked();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+
+    await expect(page.getByTestId("step-review")).toContainText(
+      /Language fallbacks\s*Not used/,
+    );
+    await page
+      .getByRole("button", { name: "Create index", exact: true })
+      .click();
+    await expect(page.getByTestId("wizard-error")).toHaveText("Not created.");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('"useLanguageFallbacks":false');
+  });
+
   test("edits, saves, and deletes an included path", async ({
     page,
   }, testInfo) => {

@@ -26,6 +26,10 @@ import {
   TextWithLabel,
 } from "@kentico/xperience-admin-components";
 import * as React from "react";
+import {
+  hasDisplayName,
+  NoDisplayNameTag,
+} from "../components/IndexDisplayName";
 import { useCommandResult } from "../hooks/useCommandResult";
 import { IndexWizardContentStep, TypeList } from "./IndexWizardContentStep";
 import type {
@@ -145,6 +149,11 @@ const textColorStyle: React.CSSProperties = {
 };
 const mutedTextStyle: React.CSSProperties = {
   color: Colors.TextLowEmphasis,
+};
+const notSetStyle: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: Spacing.S,
 };
 const codeTextStyle: React.CSSProperties = {
   ...mutedTextStyle,
@@ -424,7 +433,7 @@ export const IndexWizardTemplate = (
                     label="Display name"
                     value={displayName}
                     disabled={disabled}
-                    explanationText="Shown in the administration. Defaults to the code name."
+                    explanationText="Optional. Shown in the administration only. When empty, the code name is shown with a No display name tag."
                     onChange={(e) => {
                       setDisplayName(e.target.value);
                     }}
@@ -536,7 +545,18 @@ export const IndexWizardTemplate = (
                 <Stack spacing={Spacing.L}>
                   <dl data-testid="wizard-review" style={reviewGridStyle}>
                     <ReviewRow label="Display name">
-                      {displayName.trim() || indexName.trim()}
+                      {hasDisplayName(displayName) ? (
+                        displayName.trim()
+                      ) : (
+                        <span style={notSetStyle}>
+                          <span
+                            style={{ ...mutedTextStyle, fontStyle: "italic" }}
+                          >
+                            Not set
+                          </span>
+                          <NoDisplayNameTag />
+                        </span>
+                      )}
                     </ReviewRow>
                     <ReviewRow label="Code name">
                       <span style={codeTextStyle}>{indexName.trim()}</span>

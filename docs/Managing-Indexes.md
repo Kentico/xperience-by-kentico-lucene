@@ -32,7 +32,7 @@ saving configuration does not rebuild the index.
 Content types show their display name followed by their code name. Unknown types retain
 their code name; record details show the actual stored values.
 
-- Display Name - the name shown in the administration, including breadcrumbs and side navigation. Indexes created before display names existed show their code name.
+- Display Name - optional name shown in the administration, including the index listing, breadcrumbs and side navigation. Leave it empty to use the code name. An index without a display name shows its code name with a **No display name** tag (in breadcrumbs and side navigation: `CodeName (no display name)`; in the listing: **Not set** next to the code name). Indexes created before display names existed have no display name.
 - Code Name - the name used in code to find the index. It is locked after creation.
 - Included Reusable Content Types - these are the reusable content types that will be processed by your custom indexing strategy.
 If no option is selected, no items will be processed.
@@ -63,7 +63,7 @@ configuration unchanged.
 
 ## Creating an index
 
-New indexes are created with a guided flow: identity (display name, code name), content (channels, paths with a wildcard preview, content types), languages, language fallbacks and analyzer (with warnings when a language-specific analyzer does not match a selected language), strategy, and review. Field mapping is defined in code by the indexing strategy.
+New indexes are created with a guided flow: identity (optional display name, code name), content (channels, paths with a wildcard preview, content types), languages, language fallbacks and analyzer (with warnings when a language-specific analyzer does not match a selected language), strategy, and review. Field mapping is defined in code by the indexing strategy.
 
 The Content step separates website page and reusable content configuration from the
 read-only path preview. Preview results identify their channel, path and language;
@@ -72,6 +72,8 @@ sample pages are not submitted as configuration.
 ![Create index wizard Identity step](/images/xperience-administration-search-index-create-identity.jpg)
 
 ![Create index wizard Content step with a website channel being added](/images/xperience-administration-search-index-create-content.jpg)
+
+![Create index wizard Languages step with the Use language fallbacks checkbox](/images/xperience-administration-search-index-create-languages.jpg)
 
 ![Create index wizard Review step](/images/xperience-administration-search-index-create-review.jpg)
 

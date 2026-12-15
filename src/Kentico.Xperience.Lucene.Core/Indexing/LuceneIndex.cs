@@ -24,7 +24,7 @@ public sealed class LuceneIndex
 
 
     /// <summary>
-    /// The human-readable name of the Lucene index. Equals <see cref="IndexName"/> when no display name was set.
+    /// The human-readable name of the Lucene index shown in the admin UI. Empty when no display name is set.
     /// </summary>
     public string DisplayName { get; }
 

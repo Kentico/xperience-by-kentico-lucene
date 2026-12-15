@@ -86,6 +86,26 @@ const displayNameOf = (summary: Summary, codeName: string): string =>
 const commandName = (request: Request): string | undefined =>
   /name="command"\r\n\r\n([^\r]+)/.exec(request.postData() ?? "")?.[1];
 
+/** Names the UI shows for an index: its display name, or its code name marked as having none. */
+function shownNames(summary: Summary): {
+  shownName: string;
+  textName: string;
+  tagCount: number;
+} {
+  const hasDisplayName = summary.displayName.trim() !== "";
+  return hasDisplayName
+    ? {
+        shownName: summary.displayName,
+        textName: summary.displayName,
+        tagCount: 0,
+      }
+    : {
+        shownName: summary.indexName,
+        textName: `${summary.indexName} (no display name)`,
+        tagCount: 1,
+      };
+}
+
 async function mockSummary(page: Page, result: Summary): Promise<void> {
   await mockCommand(page, "LoadSummary", result);
 }
@@ -141,9 +161,14 @@ test.describe("Lucene inspector Overview review", () => {
     await expect(page.getByTestId("inspector-loading")).toHaveCount(0);
     await expect(page.getByTestId("inspector-error")).toHaveCount(0);
 
-    await expect(page.getByTestId("overview-display-name")).toHaveText(
-      summary.displayName,
+    // Indexes without a display name (every index created before display names existed) show the code name, marked.
+    const { shownName, textName, tagCount } = shownNames(summary);
+    await expect(page.getByTestId("overview-display-name")).toContainText(
+      shownName,
     );
+    await expect(
+      page.getByTestId("overview-display-name").getByTestId("no-display-name"),
+    ).toHaveCount(tagCount);
     await expect(page.getByTestId("overview-code-name")).toHaveText(
       summary.indexName,
     );
@@ -151,12 +176,11 @@ test.describe("Lucene inspector Overview review", () => {
     await expect(
       main.getByRole("heading", {
         level: 1,
-        name: summary.displayName,
-        exact: true,
+        name: new RegExp(`^${shownName}`),
       }),
     ).toHaveCount(1);
     await expect(
-      main.getByRole("heading", { name: summary.displayName, exact: true }),
+      main.getByRole("heading", { name: new RegExp(`^${shownName}`) }),
     ).toHaveCount(1);
     for (const section of [
       "Configuration",
@@ -181,16 +205,14 @@ test.describe("Lucene inspector Overview review", () => {
       summary.status.lastRebuildRequest ? 7 : 6,
     );
 
-    // Breadcrumbs and navigation use the saved display name, not the code name.
+    // Breadcrumbs and navigation use the saved display name, or the code name marked as having none.
     const breadcrumbs = page.getByTestId("breadcrumbs");
     await expect(
-      breadcrumbs.getByRole("link", { name: summary.displayName, exact: true }),
+      breadcrumbs.getByRole("link", { name: textName, exact: true }),
     ).toBeVisible();
     await expect(
       page.getByTestId("side-navigation-vertical-menu"),
-    ).toContainText(summary.displayName);
-    expect(summary.displayName).not.toBe(summary.indexName);
-    await expect(breadcrumbs).not.toContainText(summary.indexName);
+    ).toContainText(textName);
 
     const identity = page.getByTestId("overview-table");
     await expect(identity).toContainText("Indexing strategy");
@@ -383,6 +405,19 @@ test.describe("Lucene inspector Overview review", () => {
       path: screenshotPath,
       contentType: "image/png",
     });
+  });
+
+  test("shows the code name marked as having no display name when none is set", async ({
+    page,
+  }) => {
+    await mockSummary(page, { ...baseSummary(), displayName: "" });
+    await openOverview(page);
+
+    const heading = page.getByTestId("overview-display-name");
+    await expect(heading).toContainText(baseSummary().indexName);
+    await expect(heading.getByTestId("no-display-name")).toHaveText(
+      "No display name",
+    );
   });
 
   test("shows explicit empty configuration messages", async ({ page }) => {

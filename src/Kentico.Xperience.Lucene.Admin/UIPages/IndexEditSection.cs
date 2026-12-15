@@ -4,6 +4,7 @@ using CMS.Membership;
 using Kentico.Xperience.Admin.Base;
 using Kentico.Xperience.Lucene.Admin;
 using Kentico.Xperience.Lucene.Core;
+using Kentico.Xperience.Lucene.Core.Indexing;
 
 [assembly: UIPage(
    parentType: typeof(IndexListingPage),
@@ -25,9 +26,8 @@ public class IndexEditSection : EditSectionPage<LuceneIndexItemInfo>
     {
         if (infoObject is LuceneIndexItemInfo index)
         {
-            return Task.FromResult(string.IsNullOrWhiteSpace(index.LuceneIndexItemDisplayName)
-                ? index.LuceneIndexItemIndexName
-                : index.LuceneIndexItemDisplayName);
+            // Breadcrumbs and navigation show text only: an index without a display name shows its code name and an indicator.
+            return Task.FromResult(LuceneIndexDisplayName.ForText(index.LuceneIndexItemDisplayName, index.LuceneIndexItemIndexName));
         }
 
         return base.GetObjectDisplayName(infoObject);

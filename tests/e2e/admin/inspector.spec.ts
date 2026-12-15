@@ -153,8 +153,8 @@ test.describe("Lucene inspector command regressions", () => {
     await expect(page.getByTestId("overview-code-name")).toHaveText(
       envelope.result.indexName,
     );
-    await expect(page.getByTestId("overview-display-name")).toHaveText(
-      envelope.result.displayName,
+    await expect(page.getByTestId("overview-display-name")).toContainText(
+      envelope.result.displayName || envelope.result.indexName,
     );
     await expect(page.getByText("Analyzer", { exact: true })).toBeVisible();
     await expect(

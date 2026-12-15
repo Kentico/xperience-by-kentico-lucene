@@ -154,6 +154,21 @@ test("Lucene index create wizard content", async ({ page }) => {
   await capture(page, "xperience-administration-search-index-create-content");
 });
 
+test("Lucene index create wizard languages", async ({ page }) => {
+  const wizard = new CreateWizard(page);
+
+  await fillIdentity(page, wizard);
+  await wizard.next();
+  await expect(wizard.content()).toBeVisible();
+  await wizard.addChannel("/Articles/%", ["Article page"]);
+  await wizard.next();
+  await wizard.indexes.selectWizardCheckbox("Languages");
+  await expect(
+    page.getByRole("checkbox", { name: "Use language fallbacks" }),
+  ).toBeChecked();
+  await capture(page, "xperience-administration-search-index-create-languages");
+});
+
 test("Lucene index create wizard review", async ({ page }) => {
   const wizard = new CreateWizard(page);
 

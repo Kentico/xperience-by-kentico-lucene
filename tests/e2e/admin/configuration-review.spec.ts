@@ -8,6 +8,22 @@ interface Option {
 
 const savedToast = /^Index edited\. Saving does not rebuild the index\./;
 
+type Fallbacks = "Used" | "Not used";
+const oppositeFallbacks: Record<Fallbacks, Fallbacks> = {
+  Used: "Not used",
+  "Not used": "Used",
+};
+
+/** Reloads the Configuration tab and reads the stored language fallback setting. */
+async function shownFallbacks(page: Page): Promise<Fallbacks> {
+  const languages = page.getByTestId("config-languages");
+  await page.reload();
+  await expect(languages).toContainText(/Language fallbacks\s*(Used|Not used)/);
+  return (await languages.innerText()).includes("Not used")
+    ? "Not used"
+    : "Used";
+}
+
 // Rewrites the webContentTypes client property returned by the admin page API.
 async function overrideWebContentTypes(
   page: Page,
@@ -289,26 +305,112 @@ test.describe("Lucene index configuration", () => {
     await expect(settings).not.toContainText(stamp);
   });
 
-  test("breadcrumbs and navigation show the display name", async ({ page }) => {
+  test("breadcrumbs and navigation show the display name, or the code name marked as having none", async ({
+    page,
+  }) => {
     const indexes = new LuceneIndexesPage(page);
+    const settings = page.getByTestId("config-settings");
+    const crumbs = page.getByTestId("breadcrumbs");
+    const nav = page.getByTestId("side-navigation-vertical-menu");
+    const setDisplayName = async (value: string): Promise<void> => {
+      const panel = await indexes.openSectionEditor("Edit index settings");
+      await panel.getByRole("textbox", { name: "Display name" }).fill(value);
+      await indexes.saveIndexConfiguration();
+      await page.reload();
+    };
     const panel = await indexes.openSectionEditor("Edit index settings");
-    const displayName = (
-      await panel.getByRole("textbox", { name: "Display name" }).inputValue()
-    ).trim();
+    const original = await panel
+      .getByRole("textbox", { name: "Display name" })
+      .inputValue();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(indexes.configPanel()).toHaveCount(0);
-    expect(displayName).not.toBe("");
-    expect(displayName).not.toBe(luceneIndexName);
-    const crumbs = page.getByTestId("breadcrumbs");
-    await expect(
-      crumbs.getByRole("link", { name: displayName, exact: true }),
-    ).toBeVisible();
-    await expect(crumbs).not.toContainText(luceneIndexName);
-    const nav = page.getByTestId("side-navigation-vertical-menu");
-    await expect(nav).toContainText(displayName);
-    await expect(nav.getByText(luceneIndexName, { exact: true })).toHaveCount(
-      0,
-    );
+    const displayName = `Playwright display ${String(Date.now())}`;
+
+    try {
+      await setDisplayName(displayName);
+      await expect(
+        crumbs.getByRole("link", { name: displayName, exact: true }),
+      ).toBeVisible();
+      await expect(crumbs).not.toContainText(luceneIndexName);
+      await expect(nav).toContainText(displayName);
+      await expect(nav.getByText(luceneIndexName, { exact: true })).toHaveCount(
+        0,
+      );
+      await expect(settings.getByTestId("no-display-name")).toHaveCount(0);
+
+      // An empty display name is stored empty: the code name is shown, marked as having no display name.
+      await setDisplayName("   ");
+      const fallback = `${luceneIndexName} (no display name)`;
+      await expect(
+        crumbs.getByRole("link", { name: fallback, exact: true }),
+      ).toBeVisible();
+      await expect(nav).toContainText(fallback);
+      await expect(
+        settings.getByTestId("config-display-name-not-set"),
+      ).toContainText("Not set");
+      await expect(settings.getByTestId("no-display-name")).toBeVisible();
+      const editor = await indexes.openSectionEditor("Edit index settings");
+      await expect(
+        editor.getByRole("textbox", { name: "Display name" }),
+      ).toHaveValue("");
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+
+      await indexes.openTab("Overview");
+      const heading = page.getByTestId("overview-display-name");
+      await expect(heading).toContainText(luceneIndexName);
+      await expect(heading.getByTestId("no-display-name")).toBeVisible();
+
+      await indexes.goto();
+      const row = page.getByTestId("table-row").filter({
+        has: page.getByRole("cell", { name: luceneIndexName, exact: true }),
+      });
+      await expect(
+        row.getByRole("cell", { name: "Not set", exact: true }),
+      ).toBeVisible();
+    } finally {
+      await indexes.goto();
+      await indexes.expectIndexListed();
+      await indexes.openIndex();
+      await setDisplayName(original);
+    }
+  });
+
+  test("language fallbacks change only through the Languages editor", async ({
+    page,
+  }) => {
+    const indexes = new LuceneIndexesPage(page);
+    const shown = (): Promise<Fallbacks> => shownFallbacks(page);
+    const toggle = async (): Promise<void> => {
+      const panel = await indexes.openSectionEditor("Edit languages");
+      await panel
+        .getByRole("checkbox", { name: "Use language fallbacks" })
+        .press("Space");
+      await indexes.saveIndexConfiguration();
+    };
+    const original = await shown();
+    const toggled = oppositeFallbacks[original];
+
+    await toggle();
+    try {
+      expect(await shown()).toBe(toggled);
+
+      // Saving another section keeps the stored value.
+      const settings = await indexes.openSectionEditor("Edit index settings");
+      const hook = settings.getByRole("textbox", { name: "Rebuild hook" });
+      const originalHook = await hook.inputValue();
+      await hook.fill(`playwright-hook-${String(Date.now())}`);
+      await indexes.saveIndexConfiguration();
+      expect(await shown()).toBe(toggled);
+      const restore = await indexes.openSectionEditor("Edit index settings");
+      await restore
+        .getByRole("textbox", { name: "Rebuild hook" })
+        .fill(originalHook);
+      await indexes.saveIndexConfiguration();
+      expect(await shown()).toBe(toggled);
+    } finally {
+      await toggle();
+    }
+    expect(await shown()).toBe(original);
   });
 
   test("cancelling channel edits keeps every saved path and type", async ({
