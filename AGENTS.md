@@ -7,7 +7,7 @@ and intentional differences.
 ## Compatibility and layout
 
 - SDK: exact .NET 11 SDK in `global.json`; targets: .NET 10.
-- Library release: 16.0.0 (dropping .NET 8 requires this major version).
+- Library release: 16.0.1 (16.0.0 dropped .NET 8, which required a major version).
 - Library Xperience minimum: **31.6.0** in root `Directory.Packages.props` and admin `@kentico/*` packages.
 - DancingGoat Xperience: **32.0.1** in `examples/Directory.Packages.props`; dbmanager and Management MCP follow this version.
 - Node.js: supported Node 26 baseline from the client/e2e manifests.

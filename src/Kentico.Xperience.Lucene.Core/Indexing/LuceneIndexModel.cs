@@ -24,6 +24,9 @@ public sealed class LuceneIndexModel
     /// <summary>
     /// The collection of <see cref="ContentLanguageInfo.ContentLanguageName"/> names associated with the index, derived from <see cref="LuceneIndexLanguageItemInfo.LuceneIndexLanguageItemName"/>.
     /// </summary>
+    /// <remarks>
+    /// Use content language code names (for example <c>en</c>), not culture codes (for example <c>en-US</c>).
+    /// </remarks>
     public IEnumerable<string> LanguageNames { get; set; } = Enumerable.Empty<string>();
 
 

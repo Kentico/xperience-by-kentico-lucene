@@ -205,6 +205,10 @@ internal class DefaultLuceneClient : ILuceneClient
 
     private async Task RebuildInternal(LuceneIndex luceneIndex, CancellationToken? cancellationToken)
     {
+        // Check the languages before anything is reset: a missing language only fails the content query,
+        // which runs after the reset has already removed the published generation on every server.
+        await EnsureIndexLanguagesExist(luceneIndex);
+
         // Clear statistics cache so listing displays updated data after rebuild
         cacheAccessor.Remove(CACHEKEY_STATISTICS);
 
@@ -442,6 +446,23 @@ internal class DefaultLuceneClient : ILuceneClient
             }
         }
         return Task.FromResult(0);
+    }
+
+    private async Task EnsureIndexLanguagesExist(LuceneIndex luceneIndex)
+    {
+        var languages = await GetAllLanguages();
+        var existingNames = new HashSet<string>(languages.Select(l => l.ContentLanguageName), StringComparer.OrdinalIgnoreCase);
+
+        var unknownNames = luceneIndex.LanguageNames
+            .Where(name => !existingNames.Contains(name))
+            .ToList();
+
+        if (unknownNames.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Index [{luceneIndex.IndexName}] can't be rebuilt. These languages don't exist: {string.Join(", ", unknownNames.Select(n => $"'{n}'"))}. " +
+                "Use content language code names (for example 'en', not the culture code 'en-US'). The index was not changed.");
+        }
     }
 
     private Task<IEnumerable<ContentLanguageInfo>> GetAllLanguages() =>

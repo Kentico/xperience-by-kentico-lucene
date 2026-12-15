@@ -1,5 +1,14 @@
 # Upgrades
 
+## 16.0.0 -> 16.0.1
+
+No code changes are needed.
+
+Changed behavior:
+
+- A rebuild now checks the index's languages first. If a language isn't an existing content language code name (for example the culture code `en-US` instead of `en`), the rebuild throws an `InvalidOperationException` that names the missing languages, and the index is left unchanged. Before, the rebuild failed later in the content query, after the published index had already been reset. The administration shows an error and logs the details to the Event log. Fix the index's languages, then rebuild.
+- Index storage on Amazon S3: republishing a generation and overwriting existing index files now work. For every storage provider, moving an index folder now copies files with overwrite, and index files open read-write.
+
 ## 15.x -> 16.0.0
 
 Requires .NET 10 and Xperience by Kentico 31.6.0 or newer. See the [Library Version Matrix](../README.md#library-version-matrix).
