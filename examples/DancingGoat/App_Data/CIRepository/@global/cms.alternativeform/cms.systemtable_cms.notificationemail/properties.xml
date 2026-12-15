@@ -53,7 +53,24 @@
           <fielddescriptionashtml>False</fielddescriptionashtml>
         </properties>
       </field>
-      <field column="NotificationEmailFormSubmissionEventTypeForms" columnprecision="0" columntype="objectids" dummy="altform" enabled="true" guid="fef359f5-979c-4fa7-b589-ccaa6f372792" system="true" visible="true" order="10">
+      <field column="NotificationEmailFormSubmissionEventTypeWorkspace" columnprecision="0" columntype="objectids" dummy="altform" enabled="true" guid="6f67dbb4-b4aa-4e1d-a064-0d9e79cc2e1a" system="true" visible="true" order="10">
+        <properties>
+          <explanationtextashtml>False</explanationtextashtml>
+          <fieldcaption>
+            <![CDATA[{$base.notifications.emails.formsubmission.workspace.label$}]]>
+          </fieldcaption>
+          <fielddescription>
+            <![CDATA[{$base.notifications.emails.formsubmission.workspace.tooltip$}]]>
+          </fielddescription>
+          <fielddescriptionashtml>False</fielddescriptionashtml>
+        </properties>
+        <settings>
+          <controlname>Kentico.Administration.ObjectIdSelector</controlname>
+          <MaximumItems>1</MaximumItems>
+          <ObjectType>cms.workspace</ObjectType>
+        </settings>
+      </field>
+      <field column="NotificationEmailFormSubmissionEventTypeForms" columnprecision="0" columntype="objectids" dummy="altform" enabled="true" guid="fef359f5-979c-4fa7-b589-ccaa6f372792" system="true" visible="true" order="11">
         <properties>
           <explanationtextashtml>False</explanationtextashtml>
           <fieldcaption>
@@ -70,14 +87,14 @@
           <ObjectType>cms.form</ObjectType>
         </settings>
       </field>
-      <category name="Delivery" order="11">
+      <category name="Delivery" order="12">
         <properties>
           <caption>{$base.notifications.emails.edit.delivery$}</caption>
           <collapsible>True</collapsible>
           <visible>true</visible>
         </properties>
       </category>
-      <field allowempty="true" column="NotificationEmailSystemEventTypeRecipients" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="83ac6df2-a116-4ea4-850e-89631407efcf" system="true" visible="true" order="12">
+      <field allowempty="true" column="NotificationEmailSystemEventTypeRecipients" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="83ac6df2-a116-4ea4-850e-89631407efcf" system="true" visible="true" order="13">
         <properties>
           <explanationtextashtml>False</explanationtextashtml>
           <fieldcaption>
@@ -89,7 +106,7 @@
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
       </field>
-      <field allowempty="true" column="NotificationEmailCustomEventTypeRecipients" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="153dcc3d-2630-4d92-a209-d77d253ab81d" system="true" visible="true" order="13">
+      <field allowempty="true" column="NotificationEmailCustomEventTypeRecipients" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="153dcc3d-2630-4d92-a209-d77d253ab81d" system="true" visible="true" order="14">
         <properties>
           <explanationtextashtml>False</explanationtextashtml>
           <fieldcaption>
@@ -101,7 +118,7 @@
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
       </field>
-      <field allowempty="true" column="NotificationEmailCommerceOrderEventTypeRecipients" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="d6e2f409-d050-4947-a825-f9995e2e9da6" system="true" visible="true" order="14">
+      <field allowempty="true" column="NotificationEmailCommerceOrderEventTypeRecipients" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="d6e2f409-d050-4947-a825-f9995e2e9da6" system="true" visible="true" order="15">
         <properties>
           <explanationtextashtml>False</explanationtextashtml>
           <fieldcaption>
@@ -113,7 +130,7 @@
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
       </field>
-      <field column="NotificationEmailFormSubmissionEventTypeRecipients" columnprecision="0" columntype="objectids" dummy="altform" enabled="true" guid="d5ec38b8-aa2a-442b-8651-e141f84555cb" system="true" visible="true" order="15">
+      <field column="NotificationEmailFormSubmissionEventTypeRecipients" columnprecision="0" columntype="objectids" dummy="altform" enabled="true" guid="d5ec38b8-aa2a-442b-8651-e141f84555cb" system="true" visible="true" order="16">
         <properties>
           <explanationtextashtml>False</explanationtextashtml>
           <fieldcaption>
@@ -130,7 +147,7 @@
           <ObjectType>cms.user</ObjectType>
         </settings>
       </field>
-      <field allowempty="true" column="NotificationEmailWorkflowEventTypeRecipients" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="c5f66d99-63d7-499a-874d-7f630f7fd2cb" system="true" visible="true" order="16">
+      <field allowempty="true" column="NotificationEmailWorkflowEventTypeRecipients" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="c5f66d99-63d7-499a-874d-7f630f7fd2cb" system="true" visible="true" order="17">
         <properties>
           <explanationtextashtml>False</explanationtextashtml>
           <fieldcaption>
@@ -142,7 +159,7 @@
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
       </field>
-      <field column="NotificationEmailNotificationEmailTemplateID" enabled="true" guid="8a1fa75a-8eae-4364-a85c-d9f78086087b" visible="true" refobjtype="" reftype="" order="17">
+      <field column="NotificationEmailNotificationEmailTemplateID" enabled="true" guid="8a1fa75a-8eae-4364-a85c-d9f78086087b" visible="true" refobjtype="" reftype="" order="18">
         <settings>
           <controlname>Kentico.Administration.SingleObjectIdSelector</controlname>
           <ObjectType>cms.notificationemailtemplate</ObjectType>
@@ -157,8 +174,8 @@
           <fielddescriptionashtml>False</fielddescriptionashtml>
         </properties>
       </field>
-      <field column="NotificationEmailSender" guid="55219f6e-cbdf-40b2-bb5c-487d8382d0c2" enabled="" order="18" />
-      <field column="NotificationEmailSenderEmailAddress" columnprecision="0" columnsize="254" columntype="text" dummy="altform" enabled="true" guid="6ffe60d9-58e5-4f5e-8f7a-72f638d33cc0" system="true" visible="true" order="19">
+      <field column="NotificationEmailSender" guid="55219f6e-cbdf-40b2-bb5c-487d8382d0c2" enabled="" order="19" />
+      <field column="NotificationEmailSenderEmailAddress" columnprecision="0" columnsize="254" columntype="text" dummy="altform" enabled="true" guid="6ffe60d9-58e5-4f5e-8f7a-72f638d33cc0" system="true" visible="true" order="20">
         <properties>
           <explanationtextashtml>False</explanationtextashtml>
           <fieldcaption>{$base.notifications.emails.edit.sender$}</fieldcaption>

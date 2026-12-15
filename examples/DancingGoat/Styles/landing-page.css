@@ -8,7 +8,9 @@
  *
  * store.css and forms.css are required here, not incidental: the landing page
  * allows the DancingGoat.LandingPage.ProductCardWidget (store.css) and the
- * Kentico form widget in the signup area (forms.css).
+ * Kentico form widget in the signup area (forms.css). ai-label.css and
+ * ai-disclosure.css style the AI labels on the images and on the text of the
+ * widgets the landing page allows, such as the rich text widget.
  */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
@@ -32,6 +34,8 @@
 @import "./partials/sections.css";
 @import "./partials/widgets.css";
 @import "./partials/store.css";
+@import "./partials/ai-label.css";
+@import "./partials/ai-disclosure.css";
 @import "./partials/forms.css";
 @import "./partials/footer.css";
 @import "./partials/tracking-consent.css";

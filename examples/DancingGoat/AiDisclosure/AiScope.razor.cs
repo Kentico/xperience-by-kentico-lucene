@@ -22,21 +22,11 @@ namespace DancingGoat.AiDisclosure;
 /// </example>
 public partial class AiScope : ComponentBase
 {
-    private const string LABELS_PATH = "/Content/Images/AiLabels/";
-
-
     /// <summary>
     /// AI origin of the wrapped field.
     /// </summary>
     [Parameter]
     public AiProvenanceOrigin Origin { get; set; }
-
-
-    /// <summary>
-    /// Position of the label relative to the field. Defaults to <see cref="AiLabelPosition.Before"/>.
-    /// </summary>
-    [Parameter]
-    public AiLabelPosition LabelPosition { get; set; } = AiLabelPosition.Before;
 
 
     /// <summary>
@@ -56,28 +46,16 @@ public partial class AiScope : ComponentBase
     /// <summary>
     /// Gets the label for the <see cref="Origin"/>, or <c>null</c> when the field is not marked.
     /// </summary>
-    private AiLabel Label => Origin switch
-    {
-        AiProvenanceOrigin.AiGenerated => new AiLabel(
-            $"{LABELS_PATH}ai-generated.png",
-            114,
-            LocalizationService.GetString("dancinggoat.aidisclosure.aigenerated.label"),
-            LocalizationService.GetString("dancinggoat.aidisclosure.aigenerated.caption")),
-        AiProvenanceOrigin.AiModified => new AiLabel(
-            $"{LABELS_PATH}ai-modified.png",
-            102,
-            LocalizationService.GetString("dancinggoat.aidisclosure.aimodified.label"),
-            LocalizationService.GetString("dancinggoat.aidisclosure.aimodified.caption")),
-        _ => null
-    };
+    private AiEmailLabel Label => AiEmailLabel.Create(Origin, LocalizationService);
 
 
     /// <summary>
-    /// AI origin label with its caption.
+    /// Gets the caption shown next to the label, or <c>null</c> when the field is not marked.
     /// </summary>
-    /// <param name="ImagePath">Path of the label image.</param>
-    /// <param name="Width">Width of the label image in pixels.</param>
-    /// <param name="Text">Text of the label, used as the image alternative text.</param>
-    /// <param name="Caption">Caption shown next to the label.</param>
-    private sealed record AiLabel(string ImagePath, int Width, string Text, string Caption);
+    private string Caption => Origin switch
+    {
+        AiProvenanceOrigin.AiGenerated => LocalizationService.GetString("dancinggoat.aidisclosure.aigenerated.caption"),
+        AiProvenanceOrigin.AiModified => LocalizationService.GetString("dancinggoat.aidisclosure.aimodified.caption"),
+        _ => null
+    };
 }

@@ -1,5 +1,8 @@
 #nullable enable
 
+using System.Collections.Generic;
+using System.Linq;
+
 using Kentico.PageBuilder.Web.Mvc.PageTemplates;
 using Kentico.Xperience.Admin.Base.FormAnnotations;
 using Kentico.Xperience.Lucene.Core;

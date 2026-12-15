@@ -86,7 +86,13 @@ public sealed class CalculationService
             BuyerIdentifier = buyerIdentifier,
             LanguageName = preferredLanguageRetriever.Get(),
             Mode = mode,
-            CouponCodes = shoppingCartData.CouponCodes
+            CouponCodes = shoppingCartData.CouponCodes,
+            FreeGiftItems = [.. shoppingCartData.FreeGiftClaims.Select(freeGiftClaim => new DancingGoatPriceCalculationRequestFreeGiftItem
+            {
+                PromotionID = freeGiftClaim.PromotionId,
+                ProductIdentifier = freeGiftClaim.ProductIdentifier,
+                Quantity = 1
+            })]
         };
 
         return await priceCalculationService.Calculate(calculationRequest, cancellationToken);

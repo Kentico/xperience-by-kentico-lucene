@@ -29,7 +29,6 @@
     <GUID>028f4adc-346c-434a-8992-408c8b45a986</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>EmailLibrary_EmailConfiguration</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

@@ -29,7 +29,6 @@
     <GUID>f26ac0e2-0658-4598-bae8-4cc628758550</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>OM_ActivityType</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

@@ -25,7 +25,6 @@
     <GUID>8089f9a7-95d9-4e3c-b95a-91a49ccf10c4</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_ConsentAgreement</ClassTableName>
   <ClassType>System</ClassType>
 </cms.systemtable>

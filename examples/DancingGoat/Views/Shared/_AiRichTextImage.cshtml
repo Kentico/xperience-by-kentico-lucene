@@ -1,0 +1,19 @@
+﻿@using DancingGoat.AiDisclosure
+
+@model AiScopeViewModel
+
+@{
+    var classes = new List<string> { "ai-scope", "ai-scope-image", "ai-scope-rich-text" };
+    if (Model.OnDarkSurface)
+    {
+        classes.Add("ai-scope-on-dark");
+    }
+
+    if (ViewData["AlignClass"] is string alignClass && !string.IsNullOrEmpty(alignClass))
+    {
+        classes.Add(alignClass);
+    }
+}
+
+@* Inline markup, so the labelled image stays valid inside a paragraph of the rich text. *@
+<span class="@string.Join(" ", classes)" id="@Model.BodyId"><span class="ai-scope-head"><span class="ai-label"><partial name="_AiLabel" model="Model" /></span></span>@Model.Content</span>

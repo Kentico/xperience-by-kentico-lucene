@@ -13,11 +13,6 @@
       <field allowempty="true" column="TaskTarget" columntype="longtext" guid="92590b46-2f18-4de4-8a83-3e670dc72cce" system="true" />
       <field allowempty="true" column="TaskMachineName" columnprecision="0" columnsize="450" columntype="text" guid="0febed42-1c4f-4abe-86f8-b2cb7cf9a25e" system="true" />
       <field column="TaskGUID" columntype="guid" guid="9783e58c-39eb-43c8-ae5a-90f11a6797e5" system="true" />
-      <field allowempty="true" column="TaskIsAnonymous" columntype="boolean" guid="b90733f1-350f-4c90-a7f9-6ff237618cc2" system="true">
-        <properties>
-          <defaultvalue>false</defaultvalue>
-        </properties>
-      </field>
       <field allowempty="true" column="TaskIsMemory" columntype="boolean" guid="5c06dac7-1a11-4f31-9eb9-64283b850977" system="true">
         <properties>
           <defaultvalue>false</defaultvalue>
@@ -34,7 +29,6 @@
     <GUID>b8cebc73-6fe5-4428-b522-8c7841d89af8</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_WebFarmTask</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

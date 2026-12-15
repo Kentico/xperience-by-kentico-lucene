@@ -29,7 +29,6 @@
     <GUID>385e528a-e013-4a84-bad9-d5956408741a</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_AlternativeForm</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

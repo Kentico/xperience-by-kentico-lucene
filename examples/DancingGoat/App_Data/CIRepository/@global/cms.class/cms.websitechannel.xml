@@ -25,6 +25,11 @@
           <defaultvalue>0</defaultvalue>
         </properties>
       </field>
+      <field allowempty="true" column="WebsiteChannelPrefixPrimaryLanguageUrls" columnprecision="0" columntype="boolean" enabled="true" guid="7d3f0b8e-5a41-4c2e-9f6d-2b8e1c4a9d73" system="true">
+        <properties>
+          <defaultvalue>False</defaultvalue>
+        </properties>
+      </field>
     </form>
   </ClassFormDefinition>
   <ClassGUID>2f6bb2c4-a3d6-40a1-a43a-1142c0d4c84b</ClassGUID>

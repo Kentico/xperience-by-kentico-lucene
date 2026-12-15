@@ -9,6 +9,14 @@ namespace DancingGoat.Commerce;
 public static class DancingGoatCartItemPromotionRuleUtils
 {
     /// <summary>
+    /// Scope value for promotions that apply to any product.
+    /// </summary>
+    /// <remarks>
+    /// When the promotion rule's scope is set to this value, the promotion applies to the cart items of all products.
+    /// </remarks>
+    public const string SCOPE_ANY_PRODUCT = "any";
+
+    /// <summary>
     /// Scope value for category-based promotions.
     /// </summary>
     /// <remarks>
@@ -44,7 +52,8 @@ public static class DancingGoatCartItemPromotionRuleUtils
     /// <returns><c>true</c> if the product is in the scope, otherwise <c>false</c>.</returns>
     public static bool IsInScope(DancingGoatCartItemPromotionRuleProperties properties, DancingGoatProductData productData)
     {
-        return properties.Scope.Equals(SCOPE_CATEGORIES, StringComparison.InvariantCultureIgnoreCase) && productData.Categories.Intersect(properties.ProductCategories).Any()
+        return properties.Scope.Equals(SCOPE_ANY_PRODUCT, StringComparison.InvariantCultureIgnoreCase)
+            || properties.Scope.Equals(SCOPE_CATEGORIES, StringComparison.InvariantCultureIgnoreCase) && productData.Categories.Intersect(properties.ProductCategories).Any()
             || properties.Scope.Equals(SCOPE_TAGS, StringComparison.InvariantCultureIgnoreCase) && productData.Tags.Intersect(properties.ProductTags).Any()
             || properties.Scope.Equals(SCOPE_PRODUCTS, StringComparison.InvariantCultureIgnoreCase) && properties.Products.Select(product => product.Identifier).Contains(productData.ContentItemGuid);
     }

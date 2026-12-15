@@ -22,7 +22,6 @@
     <GUID>c171949b-8edd-4bcd-95c2-0d6a0dd5cbbb</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_Country</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

@@ -28,7 +28,6 @@
     <GUID>ff8285c1-9d1a-49b3-8c9d-7502e1e533f7</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_EventLog</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

@@ -8,11 +8,14 @@
  * One shape and size for every chip, so a card carrying two of them reads as one row of labels;
  * align-self keeps a chip centred in the baseline-aligned price and buy rows. Tags all share the
  * band surface - a discount is the one chip that keeps the accent, matching the card's own CTA.
+ * A chip renders as its own layer, so its label sits in the same place wherever the chip lands on the
+ * pixel grid; the 1px top padding makes up for GT Walsheim's capitals sitting high in the line box.
  */
-.chip { display: inline-flex; align-items: center; align-self: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 999px; white-space: nowrap; background: var(--color-band); color: var(--color-band-ink); }
+.chip { display: inline-flex; align-items: center; align-self: center; gap: 6px; height: 24px; padding: 1px 8px 0; border-radius: 999px; white-space: nowrap; background: var(--color-band); color: var(--color-band-ink); will-change: transform; }
 .chip-sale { background: var(--color-accent-text); color: var(--color-accent-ink); }
 .chip-shipping { background: var(--color-cream); border: 1px solid var(--color-band); color: var(--color-band); }
 .chip-offer { background: var(--color-card); border: 1px dashed var(--color-band); color: var(--color-band); }
+.chip-gift { background: var(--color-card); border: 1px solid var(--color-band); color: var(--color-band); }
 
 /* ---------- category tabs ---------- */
 .cat-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 40px; list-style: none; padding: 0; }
@@ -78,6 +81,9 @@
 .cart-discount-card { gap: 12px; }
 .pd-aside .cart-discount-card { margin-top: 22px; }
 .cart-discount-card .cd-message { margin: 0; font-weight: 500; }
+.free-gift-card { gap: 12px; }
+.pd-aside .free-gift-card { margin-top: 22px; }
+.free-gift-card .fg-message { margin: 0; font-weight: 500; }
 
 /* ---------- long-form prose ---------- */
 .prose { max-width: 66ch; }

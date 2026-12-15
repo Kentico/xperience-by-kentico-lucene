@@ -41,7 +41,7 @@
 
                 <div class="prose">
                     <p>
-                        @Html.Raw(Model.Description)
+                        <ai-rich-text html="@Model.Description" />
                     </p>
                 </div>
 
@@ -126,6 +126,22 @@
                     <div class="buy-card cart-discount-card">
                         <div><span class="chip chip-offer">@HtmlLocalizer["Special offer"]</span></div>
                         <p class="cd-message">@cartItemDiscount.Message</p>
+                    </div>
+                }
+
+                @foreach (var freeGiftPromotion in Model.FreeGiftPromotions)
+                {
+                    <div class="buy-card free-gift-card">
+                        <div><span class="chip chip-gift">@HtmlLocalizer["Free gift"]</span></div>
+                        @if (!string.IsNullOrEmpty(freeGiftPromotion.PromotionName))
+                        {
+                            <p class="fg-message"><strong>@freeGiftPromotion.PromotionName</strong></p>
+                        }
+                        @if (!string.IsNullOrEmpty(freeGiftPromotion.PromotionDescription))
+                        {
+                            <p class="fg-message">@freeGiftPromotion.PromotionDescription</p>
+                        }
+                        <p class="fg-message">@freeGiftPromotion.Message</p>
                     </div>
                 }
             </aside>

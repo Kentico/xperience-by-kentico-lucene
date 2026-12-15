@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace DancingGoat.Search;
 
 public static class DancingGoatSearchStartupExtensions

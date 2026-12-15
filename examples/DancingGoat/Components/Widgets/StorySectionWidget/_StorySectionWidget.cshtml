@@ -20,7 +20,7 @@ else
         <div class="wrap">
             <div class="section-head reveal">
                 <div>
-                    <ai-scope origin="@Model.GetAiProvenanceOrigin(nameof(StorySection.StorySectionTitle))" label-position="After">
+                    <ai-scope origin="@Model.GetAiProvenanceOrigin(nameof(StorySection.StorySectionTitle))">
                         <h2 class="display">@HeadingFormatter.Format(Model.Title)</h2>
                     </ai-scope>
                 </div>
@@ -28,7 +28,7 @@ else
             <div class="story-band reveal">
                 <div class="grain"></div>
                 <div class="story-inner">
-                    <ai-scope origin="@Model.GetAiProvenanceOrigin(nameof(StorySection.StorySectionText))" label-position="After" on-dark-surface="true">
+                    <ai-scope origin="@Model.GetAiProvenanceOrigin(nameof(StorySection.StorySectionText))" on-dark-surface="true">
                         <p class="display">@Model.Text</p>
                     </ai-scope>
                 </div>

@@ -1,0 +1,13 @@
+@model (string ImageUrl, string DetailUrl)
+
+@* The thumbnail of a cart line: the product image linked to its page, or an empty placeholder of the same size. *@
+@if (!string.IsNullOrEmpty(Model.ImageUrl))
+{
+    <a class="cart-thumb" href="@Model.DetailUrl" tabindex="-1" aria-hidden="true">
+        <img src="@Url.Content(Model.ImageUrl)" alt="" loading="lazy" />
+    </a>
+}
+else
+{
+    <span class="cart-thumb"></span>
+}

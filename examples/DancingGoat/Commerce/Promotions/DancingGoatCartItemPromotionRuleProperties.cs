@@ -1,42 +1,30 @@
 ﻿using System;
 using System.Collections.Generic;
 
-using CMS.Commerce;
 using CMS.ContentEngine;
 
 using Kentico.Xperience.Admin.Base.FormAnnotations;
+using Kentico.Xperience.Admin.DigitalCommerce;
 
 namespace DancingGoat.Commerce;
 
 /// <summary>
 /// Properties for DancingGoat cart item promotion rule.
-/// Extends base promotion rule properties with scope-based filtering options.
+/// Extends base cart item promotion rule properties with the scope: the products that count toward the minimum
+/// purchase requirement and can receive the discount.
 /// </summary>
-[FormCategory(Label = "{$dancinggoat.cartitempromotionrule.category.purchaserequirements$}", Order = 1)]
-[FormCategory(Label = "{$dancinggoat.cartitempromotionrule.category.reward$}", Order = 7)]
-public class DancingGoatCartItemPromotionRuleProperties : IPromotionRuleProperties
+public class DancingGoatCartItemPromotionRuleProperties : CartItemPromotionRuleProperties
 {
-    /// <summary>
-    /// Gets or sets the number of units in the promotion rule's scope required to discount one unit.
-    /// The rule discounts the cheapest unit in every complete group of this size.
-    /// </summary>
-    [NumberInputComponent(
-        Label = "{$dancinggoat.cartitempromotionrule.minimumquantity.label$}",
-        Order = 2)]
-    [MinimumIntegerValueValidationRule(2)]
-    [RequiredValidationRule]
-    public int MinimumQuantity { get; set; } = 3;
-
-
     /// <summary>
     /// Gets or sets how products eligible for the promotion are selected.
     /// </summary>
     [DropDownComponent(
         Label = "{$dancinggoat.cartitempromotionrule.scope.label$}",
-        Options = $"{DancingGoatCartItemPromotionRuleUtils.SCOPE_CATEGORIES};{{$dancinggoat.cartitempromotionrule.scope.options.categories$}}\n{DancingGoatCartItemPromotionRuleUtils.SCOPE_PRODUCTS};{{$dancinggoat.cartitempromotionrule.scope.options.products$}}\n{DancingGoatCartItemPromotionRuleUtils.SCOPE_TAGS};{{$dancinggoat.cartitempromotionrule.scope.options.tags$}}",
-        Order = 3)]
+        ExplanationText = "{$dancinggoat.cartitempromotionrule.scope.explanation$}",
+        Options = $"{DancingGoatCartItemPromotionRuleUtils.SCOPE_ANY_PRODUCT};{{$dancinggoat.cartitempromotionrule.scope.options.anyproduct$}}\n{DancingGoatCartItemPromotionRuleUtils.SCOPE_CATEGORIES};{{$dancinggoat.cartitempromotionrule.scope.options.categories$}}\n{DancingGoatCartItemPromotionRuleUtils.SCOPE_PRODUCTS};{{$dancinggoat.cartitempromotionrule.scope.options.products$}}\n{DancingGoatCartItemPromotionRuleUtils.SCOPE_TAGS};{{$dancinggoat.cartitempromotionrule.scope.options.tags$}}",
+        Order = 1)]
     [RequiredValidationRule]
-    public string Scope { get; set; }
+    public string Scope { get; set; } = DancingGoatCartItemPromotionRuleUtils.SCOPE_ANY_PRODUCT;
 
 
     /// <summary>
@@ -47,7 +35,7 @@ public class DancingGoatCartItemPromotionRuleProperties : IPromotionRuleProperti
         "ProductCategories",
         Label = "{$dancinggoat.cartitempromotionrule.productcategories.label$}",
         MinSelectedTagsCount = 1,
-        Order = 4)]
+        Order = 2)]
     [VisibleIfEqualTo(nameof(Scope), DancingGoatCartItemPromotionRuleUtils.SCOPE_CATEGORIES, StringComparison.InvariantCultureIgnoreCase)]
     [RequiredValidationRule]
     public IEnumerable<TagReference> ProductCategories { get; set; } = [];
@@ -62,7 +50,7 @@ public class DancingGoatCartItemPromotionRuleProperties : IPromotionRuleProperti
         Label = "{$dancinggoat.cartitempromotionrule.products.label$}",
         MinimumItems = 1,
         AllowContentItemCreation = false,
-        Order = 5)]
+        Order = 3)]
     [VisibleIfEqualTo(nameof(Scope), DancingGoatCartItemPromotionRuleUtils.SCOPE_PRODUCTS, StringComparison.InvariantCultureIgnoreCase)]
     [RequiredValidationRule]
     public IEnumerable<ContentItemReference> Products { get; set; } = [];
@@ -76,18 +64,8 @@ public class DancingGoatCartItemPromotionRuleProperties : IPromotionRuleProperti
         "ProductTags",
         Label = "{$dancinggoat.cartitempromotionrule.producttags.label$}",
         MinSelectedTagsCount = 1,
-        Order = 6)]
+        Order = 4)]
     [VisibleIfEqualTo(nameof(Scope), DancingGoatCartItemPromotionRuleUtils.SCOPE_TAGS, StringComparison.InvariantCultureIgnoreCase)]
     [RequiredValidationRule]
     public IEnumerable<TagReference> ProductTags { get; set; } = [];
-
-
-    /// <summary>
-    /// Gets or sets the discount percentage applied to each discounted unit.
-    /// </summary>
-    [DecimalNumberInputComponent(Label = "{$dancinggoat.cartitempromotionrule.discountpercentage.label$}", Order = 8)]
-    [MinimumDecimalValueValidationRule(0)]
-    [MaximumDecimalValueValidationRule(100)]
-    [RequiredValidationRule]
-    public decimal DiscountPercentage { get; set; } = 50;
 }

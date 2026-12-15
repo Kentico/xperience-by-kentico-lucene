@@ -1,7 +1,7 @@
 {
   "template": "Kentico/repo-template-xperience",
-  "version": "v1.2.3",
-  "commit": "87f2d840c8e6057869332d52c6280dbae8c6df4e",
+  "version": "v2.1.1",
+  "commit": "1828d332412d157809f3ada2aa335b3ffd59c754",
   "setup": {
     "family": "Kentico",
     "name": "Lucene",
@@ -26,7 +26,7 @@
     {
       "release": "v1.0.0",
       "change": "Template Xperience versions and sample regeneration",
-      "reason": "Library minimum remains 31.6.0, sample remains 31.10.0; preserve localized faceted search, assets, registrations and all CI objects."
+      "reason": "Library minimum remains 31.6.0; the sample follows the latest Xperience (32.0.1) through the update-xperience skill. Preserve localized faceted search, assets, registrations and all CI objects."
     },
     {
       "release": "v1.0.0",
@@ -39,24 +39,24 @@
       "reason": "Repository policy applies the npm minimum release age to every dependency update without exclusions."
     },
     {
-      "release": "v1.2.0",
-      "change": "examples/Directory.Build.props ImplicitUsings disable for DancingGoat",
-      "reason": "Needed only for the 31.11.0 sample code; the sample stays on 31.10.0. Adopt with the update-xperience skill when the sample moves to 31.11.0 or later."
-    },
-    {
       "release": "v1.2.3",
       "change": "Library settings root key CMSLucene",
       "reason": "Released root key CMSLuceneSearch stays; sites that installed the library depend on it. Documented as the exception in docs/Contributing-Setup.md."
+    },
+    {
+      "release": "v2.0.0",
+      "change": "Library minimum Xperience 32.0.0 (root Directory.Packages.props, admin @kentico/* packages, README matrix)",
+      "reason": "Maintainer kept the 31.6.0 minimum; the 31.6.0-built packages are checked against the 32.0.1 sample (all referenced Kentico types and members resolve; e2e passes on local, Azure and S3 storage)."
     }
   ],
   "provenance": {
     "adoption": "existing-repository-overlay",
     "integrationValidation": "passed",
-    "dependencyPolicy": "Non-Xperience dependencies at least adopted template versions; newer compatible warning/vulnerability fixes subject to cooldown/minimum-release-age. Kentico library 31.6.0 and sample 31.10.0 are the supported baselines; preserve APIs, package graph and test behavior.",
+    "dependencyPolicy": "Non-Xperience dependencies at least adopted template versions; newer compatible warning/vulnerability fixes subject to cooldown/minimum-release-age. Kentico library 31.6.0 and sample 32.0.1 are the supported baselines; preserve APIs, package graph and test behavior.",
     "templateUpdate": {
-      "from": "v1.0.0",
-      "to": "v1.2.3",
-      "note": "Update-ObjectTypeClasses.ps1 adapted: namespace Kentico.Xperience.Lucene.Core, output src/Kentico.Xperience.Lucene.Core/InfoModels, -OutputPath may be absolute; LuceneModuleInstaller sets class code generation settings and partial <Entity>Info.cs files enable CI, so regenerated output matches. Compare script reports binary files as conflict instead of failing in git merge-file. Kept local Test-RepositorySettings Check-in-UI/exit-2 semantics and Update-Xperience MCP version update while adopting the template's family, bypass and npm keep-newer checks."
+      "from": "v1.2.3",
+      "to": "v2.1.1",
+      "note": "Compare-TemplateFiles.ps1 merged with Lucene adaptations kept; setup-rendered files lack Core/aggregate/module-identity adaptations, so Core and test paths fall back to token rendering. Initialize-Database.ps1 adopted -Drop and saved-connection server selection while keeping the committed-salt guard and connection string builder. setup-local, Contributing-Setup and e2e README adapted for the Azure SQL Database container; CI e2e keeps its storage matrix with the template container-start steps and timeout. examples ImplicitUsings disabled per v1.2.0 with explicit usings added to the search overlay; root library-minimum transitive pins removed for the sample where Xperience 32 needs newer releases."
     },
     "borrowedScripts": {
       "sourceCommit": "2b4598eaaa9944693c0f23e28fc30d63fcde92d9",
@@ -80,6 +80,10 @@
       "Use coverlet.collector 10.1.0, the newest age-eligible release at adoption; the template's 10.1.1 had not cleared the required cooldown."
     ],
     "validation": [
+      "v2.1.1 update: locked restore, unfiltered full-solution formatting, Release build and all 131 NUnit cases (library minimum 31.6.0) passed.",
+      "Client and e2e format, lint and typecheck gates passed.",
+      "All 212 Kentico types and 391 members referenced by the 31.6.0-built Core and Admin assemblies resolve in the Xperience 32.0.1 DancingGoat build.",
+      "All 10 licensed Playwright cases passed against DancingGoat 32.0.1 (Release, embedded admin client, CI environment) on local, Azure Blob (Azurite) and Amazon S3 (S3Mock) index storage, using a separate Azure SQL Database container database.",
       "Locked restore, unfiltered full-solution formatting, Release build and all 65 existing NUnit cases passed.",
       "Client and browser format, lint and typecheck gates passed; production and development webpack builds passed.",
       "All seven licensed Playwright cases passed in Aspire Development/Proxy and standalone Release/embedded modes using a separate database.",

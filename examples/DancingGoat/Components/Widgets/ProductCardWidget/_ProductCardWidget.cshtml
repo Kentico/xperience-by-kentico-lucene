@@ -33,7 +33,7 @@ else
                         @if (!string.IsNullOrEmpty(product.Text))
                         {
                             <div class="p-note">
-                                @Html.Raw(product.Text)
+                                <ai-rich-text html="@product.Text" />
                             </div>
                         }
                     </article>

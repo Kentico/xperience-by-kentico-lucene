@@ -25,18 +25,20 @@
         <div class="article-hero">
             @if (!string.IsNullOrEmpty(viewModel.TeaserUrl))
             {
-                <div class="media">
-                    <img src="@Url.Content(viewModel.TeaserUrl)" alt="@viewModel.Title" title="@viewModel.Title" loading="lazy" />
-                </div>
+                <ai-scope origin="@viewModel.TeaserAiProvenanceOrigin" subject="Image">
+                    <div class="media">
+                        <img src="@Url.Content(viewModel.TeaserUrl)" alt="@viewModel.Title" title="@viewModel.Title" loading="lazy" />
+                    </div>
+                </ai-scope>
             }
             <div>
                 <span class="date-line">@viewModel.PublicationDate.ToString("D")</span>
-                <ai-scope origin="@viewModel.GetAiProvenanceOrigin(nameof(ArticlePage.ArticleTitle))" label-position="After">
+                <ai-scope origin="@viewModel.GetAiProvenanceOrigin(nameof(ArticlePage.ArticleTitle))">
                     <h1 class="display">@HeadingFormatter.Format(viewModel.Title)</h1>
                 </ai-scope>
                 @if (!string.IsNullOrEmpty(viewModel.Summary))
                 {
-                    <ai-scope origin="@viewModel.GetAiProvenanceOrigin(nameof(ArticlePage.ArticlePageSummary))" label-position="After">
+                    <ai-scope origin="@viewModel.GetAiProvenanceOrigin(nameof(ArticlePage.ArticlePageSummary))">
                         <p class="lede">@viewModel.Summary</p>
                     </ai-scope>
                 }
@@ -51,7 +53,7 @@
             <div class="article-main">
                 <ai-scope origin="@viewModel.GetAiProvenanceOrigin(nameof(ArticlePage.ArticlePageText))">
                     <div class="prose">
-                        @Html.Raw(viewModel.Text)
+                        <ai-rich-text html="@viewModel.Text" />
                     </div>
                 </ai-scope>
                 <editable-area area-identifier="main"

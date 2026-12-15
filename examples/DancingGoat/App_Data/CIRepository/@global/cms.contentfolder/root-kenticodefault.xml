@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<cms.contentfolder>
+  <ContentFolderCreatedWhen>2026-12-15 02:37:11Z</ContentFolderCreatedWhen>
+  <ContentFolderDisplayName>Root</ContentFolderDisplayName>
+  <ContentFolderGUID>813215fd-2c28-436b-9f50-90e390106916</ContentFolderGUID>
+  <ContentFolderName>Root-KenticoDefault</ContentFolderName>
+  <ContentFolderTreePath>/</ContentFolderTreePath>
+  <ContentFolderWorkspaceID>
+    <CodeName>KenticoDefault</CodeName>
+    <GUID>4b7abcdb-566f-4926-a976-1c8c9600ae60</GUID>
+    <ObjectType>cms.workspace</ObjectType>
+  </ContentFolderWorkspaceID>
+</cms.contentfolder>

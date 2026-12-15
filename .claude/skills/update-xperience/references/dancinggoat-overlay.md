@@ -1,6 +1,6 @@
 # DancingGoat Lucene overlay
 
-The sample exercises Lucene search on Xperience 31.10.0. Its library minimum is
+The sample exercises Lucene search on Xperience 32.0.1. Its library minimum is
 31.6.0; SDK 11 and .NET 10 are the tooling/target baselines.
 Keep public APIs, package graph, sample identities, and existing tests stable.
 

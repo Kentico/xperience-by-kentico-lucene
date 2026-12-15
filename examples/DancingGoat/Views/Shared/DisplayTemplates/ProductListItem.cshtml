@@ -14,7 +14,7 @@
 <article class="product-card">
     <a class="pc-overlay" href="@Model.Url" aria-label="@Model.Name"></a>
     <div class="media">
-        @if (Model.Tag != null || Model.HasFreeShipping || Model.HasSpecialOffer)
+        @if (Model.Tag != null || Model.HasFreeShipping || Model.HasSpecialOffer || Model.HasFreeGift)
         {
             <div class="card-chips">
                 @if (Model.Tag != null)
@@ -28,6 +28,10 @@
                 @if (Model.HasSpecialOffer)
                 {
                     <span class="chip chip-offer">@HtmlLocalizer["Special offer"]</span>
+                }
+                @if (Model.HasFreeGift)
+                {
+                    <span class="chip chip-gift">@HtmlLocalizer["Free gift"]</span>
                 }
             </div>
         }

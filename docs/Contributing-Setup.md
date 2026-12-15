@@ -11,7 +11,7 @@ The requirements to set up, develop, and build this project are listed below.
 Use the exact SDK version in `global.json`. The projects target .NET 10.
 
 - See `global.json` for the pinned SDK version.
-- The library's Xperience minimum is 31.6.0; DancingGoat uses 31.10.0.
+- The library's Xperience minimum is 31.6.0; DancingGoat uses 32.0.1.
 
 ### PowerShell
 
@@ -37,9 +37,22 @@ The admin client and e2e npm folders set `min-release-age=3`. Dependabot uses a 
 
 ### Database
 
-SQL Server 2019 or newer compatible database.
+The [Azure SQL Database container](https://microsoft.github.io/azure-sql-dev-hub/container/get-started.html) (recommended), or another SQL Server version Xperience supports; see [System requirements](https://docs.kentico.com/documentation/developers-and-admins/installation/system-requirements).
 
-- [SQL Server on Linux](https://learn.microsoft.com/en-us/sql/linux/install-upgrade/setup?view=sql-server-ver15)
+The Azure SQL Database container runs the engine Xperience SaaS uses, with SQL Server 2025's T-SQL (compatibility level 170). CI uses it too. It needs Docker (Windows through WSL2, macOS, or Linux; x64 or ARM64) with 4 GB of memory for the Docker VM.
+
+One server serves every Xperience project on the machine: each project's database has its own name. If you already run one (a container or a local install), use it. Otherwise start one on a free port; 1433 is the default, but pick another if a SQL Server already listens there:
+
+```powershell
+$port = 1433
+docker run -d --name xperience-sql --restart unless-stopped -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Pass@12345 -p "127.0.0.1:${port}:1433" -p "[::1]:${port}:1433" -v xperience-sql-data:/var/opt/mssql mcr.microsoft.com/mssql/azure-sql-db-server:latest
+```
+
+With a port other than 1433, pass `-ServerName "localhost,$port"` to `scripts/Initialize-Database.ps1` (see [Database Setup](#database-setup)). `docker port xperience-sql` shows the port of an existing container.
+
+- It is in public preview, for development only, and publishes only a `:latest` tag.
+- The port is published on the loopback addresses only, so other machines on your network cannot sign in with the public `sa` password. If `docker port xperience-sql` shows `0.0.0.0`, remove the container and run the command again; the volume keeps the data.
+- Its data is in the `xperience-sql-data` named volume: `docker rm` keeps it, `docker volume rm xperience-sql-data` deletes it.
 
 ### Email
 
@@ -50,6 +63,8 @@ The local sample uses Mailpit to capture email. The existing service listens on 
 ### Database Setup
 
 Use the root [setup-local skill](../.claude/skills/setup-local/SKILL.md) for local setup. It uses the existing SQL Server and Mailpit services, preserves the committed macro salt and CI objects, and does not recreate a database during routine setup. Use a separately named database for fresh verification; see the skill before creating or updating one.
+
+`scripts/Initialize-Database.ps1` takes its server, database (`xperience-by-kentico-lucene`) and SQL login from the connection string an earlier run saved to DancingGoat user secrets, otherwise from `examples/DancingGoat/appsettings.json` (`localhost,1433`, `sa`). For a server on another port pass `-ServerName "localhost,<port>"`; for a locally installed SQL Server pass `-ServerName` (e.g. `localhost\SQLEXPRESS`) and `-Username ""` for Windows authentication, or `-Username` and `-Password` for a SQL login. Passing `-ServerName` ignores the saved connection string. `-Recreate` drops and recreates an existing database; `-Drop` only drops it (for example `-DatabaseName <name>-update -Drop`, the temporary database of an Xperience update).
 
 ### Continuous Integration repository
 
@@ -65,6 +80,8 @@ Restore committed objects after pulling changes or when deliberately discarding 
 dotnet run --project examples/DancingGoat -- --kxp-ci-restore
 ```
 
+After pulling an Xperience update, recreate the database instead: `./scripts/Initialize-Database.ps1 -Recreate`.
+
 Do not hand-edit or re-sign CI objects. Keep the existing index, localized routes, facets, and content behavior intact.
 
 ### Run with Aspire
@@ -75,7 +92,7 @@ Do not hand-edit or re-sign CI objects. Keep the existing index, localized route
 aspire run
 ```
 
-The site is at <http://localhost:14536>. Development uses Proxy mode for `kentico-xperience-integrations-lucene-admin` on port 3074; CI uses embedded admin assets. Aspire uses the existing local SQL Server and Mailpit services by default. Container-managed services are an explicit alternative.
+The site is at <http://localhost:14536>. Development uses Proxy mode for `kentico-xperience-integrations-lucene-admin` on port 3074; CI uses embedded admin assets. Aspire uses the existing local SQL Server and Mailpit services by default. Container-managed services are an explicit alternative: set `Sql:UseExistingServer` to `false` in `examples/AppHost` user secrets to use an Azure SQL Database container started by Aspire (Docker required; the database is created on first run).
 
 Without Aspire, start the admin client with `npm start` from `src/Kentico.Xperience.Lucene.Admin/Client`, then run DancingGoat with `dotnet run --project examples/DancingGoat`.
 

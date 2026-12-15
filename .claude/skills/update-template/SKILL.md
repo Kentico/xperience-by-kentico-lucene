@@ -80,6 +80,7 @@ For each release, oldest first (`<from>` is the previous release, or the baselin
 3. See what each changed file means here. The script renders the template's files with this repository's names, in a folder outside the repository, and merges each change into this repository's copy without changing it:
    `./.claude/skills/update-template/scripts/Compare-TemplateFiles.ps1 -Template $tmpl -Base <from> -Target <tag>`
    It lists a status per file (the script's header explains each) and writes `<path>.base`, `.target`, and `.merged` to its output folder. Read the rendered change with `git diff --no-index <out>/<path>.base <out>/<path>.target`.
+   When the `setup-repo` skill changed in the release, the script also runs each side's own `Rename-Template.ps1` with this repository's `setup` choices, and lists files whose setup result changed though the template file did not (Source `setup`; for example, ruleset bypass modes). This takes a little longer. Review them like any other change; the pull request that changed `setup-repo` explains why. Setup results lack Lucene's adaptations (Core paths, aggregate entries, admin module identity); Core and test project files fall back to the token rendering, and other setup-rendered differences in those names are not changes to adopt.
 4. Decide per change, and note the reason:
    - **adopt**: it fits as is
    - **adapt**: it fits, but this repository's names or local changes need a different form
@@ -88,7 +89,7 @@ For each release, oldest first (`<from>` is the previous release, or the baselin
 Skip unless the release notes or the Downstream section say otherwise:
 
 - template-only files: `.github/workflows/template-smoke.yml`, the `setup-repo` skill, the `---Template info---` part of `README.md`, `template:upstream` blocks, the template repository's own `.config/template.json` values
-- Kentico package versions: preserve library minimum 31.6.0 and sample 31.10.0 unless explicitly approved; their version separation is intentional
+- Kentico package versions: preserve library minimum 31.6.0 and sample 32.0.1 unless explicitly approved; their version separation is intentional
 - `examples/DancingGoat` changes from an Xperience update: the `update-xperience` skill owns them
 - naming convention changes and folder moves
 - changes for parts this repository lacks: `.Admin` project when `setup.noAdmin`, `.azuredevops/` for Community or examples, `publish.yml` for Kentico, Labs, or examples, packaging for examples

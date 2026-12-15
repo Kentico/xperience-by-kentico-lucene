@@ -28,6 +28,7 @@
       <field column="FormLastModified" guid="f50a1f91-63ea-4a7c-a69a-8fb4574a93ba" />
       <field column="FormLogActivity" guid="6a4f0e2f-e7e7-49f1-b130-8da263c531cd" />
       <field column="FormBuilderLayout" guid="1362af48-2b0d-4221-a188-e920ef49b205" />
+      <field column="FormWorkspaceID" guid="369deda5-2f24-425d-a2ce-24af332d8ce4" enabled="" />
     </form>
   </FormDefinition>
   <FormDisplayName>Edit</FormDisplayName>

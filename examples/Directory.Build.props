@@ -9,4 +9,9 @@
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
+
+  <!-- The DancingGoat template does not enable implicit usings; its code imports CMS.IO, which clashes with System.IO -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'DancingGoat'">
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
 </Project>

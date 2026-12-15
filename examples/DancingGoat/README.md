@@ -44,7 +44,7 @@ dotnet build examples\DancingGoat --configuration Release --no-restore -p:SIGN_F
 .\scripts\Initialize-Database.ps1 -DatabaseName "<new-local-database>" -LicenseFile "<license_file_path>" -Configuration Release
 ```
 
-The root dbmanager tool follows the sample's Xperience version (31.10.0); library
+The root dbmanager tool follows the sample's Xperience version (32.0.1); library
 minimum remains 31.6.0. The helper preserves the committed macro salt, saves the
 connection in the sample's existing user-secrets store, restores Lucene's CI
 objects and enables CI. Choosing a new database changes the sample's local

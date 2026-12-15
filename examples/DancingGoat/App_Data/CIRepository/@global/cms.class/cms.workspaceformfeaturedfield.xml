@@ -1,0 +1,26 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<cms.class>
+  <ClassDisplayName>Workspace form featured field</ClassDisplayName>
+  <ClassFormDefinition>
+    <form>
+      <field column="WorkspaceFormFeaturedFieldID" columntype="integer" enabled="true" guid="695e0045-a6a8-4b51-ae80-94b6596248e0" isPK="true" system="true" />
+      <field column="WorkspaceFormFeaturedFieldWorkspaceID" columnprecision="0" columntype="integer" enabled="true" guid="312141ab-dfaa-429a-929a-c1ef29433e7c" refobjtype="cms.workspace" reftype="Required" system="true" />
+      <field column="WorkspaceFormFeaturedFieldFormFeaturedFieldID" columnprecision="0" columntype="integer" enabled="true" guid="a2f40667-b33f-40fa-b952-45d079cd7da2" refobjtype="cms.formfeaturedfield" reftype="Required" system="true" />
+      <field column="WorkspaceFormFeaturedFieldEnabled" columnprecision="0" columntype="boolean" enabled="true" guid="46086461-6d4d-456b-be10-009e5add967a" system="true">
+        <properties>
+          <defaultvalue>True</defaultvalue>
+        </properties>
+      </field>
+    </form>
+  </ClassFormDefinition>
+  <ClassGUID>5247cc0c-47c9-4bf0-acc6-da7b101f76e7</ClassGUID>
+  <ClassHasUnmanagedDbSchema>False</ClassHasUnmanagedDbSchema>
+  <ClassName>CMS.WorkspaceFormFeaturedField</ClassName>
+  <ClassResourceID>
+    <CodeName>CMS.Form</CodeName>
+    <GUID>385e528a-e013-4a84-bad9-d5956408741a</GUID>
+    <ObjectType>cms.resource</ObjectType>
+  </ClassResourceID>
+  <ClassTableName>CMS_WorkspaceFormFeaturedField</ClassTableName>
+  <ClassType>Other</ClassType>
+</cms.class>

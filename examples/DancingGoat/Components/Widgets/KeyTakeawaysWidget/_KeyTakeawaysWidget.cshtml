@@ -22,7 +22,7 @@ else
     var headingOrigin = hasHeading ? Model.GetAiProvenanceOrigin(nameof(KeyTakeawaysWidgetProperties.Heading)) : CMS.ContentEngine.AiProvenanceOrigin.None;
 
     <section class="takeaways">
-        <ai-scope origin="@headingOrigin" label-position="After">
+        <ai-scope origin="@headingOrigin">
             <h3 class="display">@HeadingFormatter.Format(heading)</h3>
         </ai-scope>
         <ai-scope origin="@Model.GetAiProvenanceOrigin(nameof(KeyTakeawaysWidgetProperties.Text))">

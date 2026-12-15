@@ -23,18 +23,20 @@
         <div class="article-hero">
             @if (!string.IsNullOrEmpty(templateModel.TeaserUrl))
             {
-                <div class="media">
-                    <img src="@Url.Content(templateModel.TeaserUrl)" alt="@templateModel.Title" title="@templateModel.Title" loading="lazy" />
-                </div>
+                <ai-scope origin="@templateModel.TeaserAiProvenanceOrigin" subject="Image">
+                    <div class="media">
+                        <img src="@Url.Content(templateModel.TeaserUrl)" alt="@templateModel.Title" title="@templateModel.Title" loading="lazy" />
+                    </div>
+                </ai-scope>
             }
             <div>
                 <span class="date-line">@templateModel.PublicationDate.ToString("D")</span>
-                <ai-scope origin="@templateModel.GetAiProvenanceOrigin(nameof(ArticlePage.ArticleTitle))" label-position="After">
+                <ai-scope origin="@templateModel.GetAiProvenanceOrigin(nameof(ArticlePage.ArticleTitle))">
                     <h1 class="display">@HeadingFormatter.Format(templateModel.Title)</h1>
                 </ai-scope>
                 @if (!string.IsNullOrEmpty(templateModel.Summary))
                 {
-                    <ai-scope origin="@templateModel.GetAiProvenanceOrigin(nameof(ArticlePage.ArticlePageSummary))" label-position="After">
+                    <ai-scope origin="@templateModel.GetAiProvenanceOrigin(nameof(ArticlePage.ArticlePageSummary))">
                         <p class="lede">@templateModel.Summary</p>
                     </ai-scope>
                 }
@@ -49,7 +51,7 @@
             <div class="article-main">
                 <ai-scope origin="@templateModel.GetAiProvenanceOrigin(nameof(ArticlePage.ArticlePageText))">
                     <div class="prose">
-                        @Html.Kentico().ResolveUrls(templateModel.Text)
+                        <ai-rich-text html="@Html.Kentico().ResolveUrls(templateModel.Text).ToString()" />
                     </div>
                 </ai-scope>
             </div>

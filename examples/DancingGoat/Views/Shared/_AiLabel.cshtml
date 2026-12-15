@@ -1,0 +1,6 @@
+﻿@using DancingGoat.AiDisclosure
+
+@model AiScopeViewModel
+
+@* The AI generated / AI modified label artwork, shared by the text scope and the image placed in rich text. *@
+<svg width="@Model.LabelWidth" height="22" role="img" aria-label="@Model.LabelText" focusable="false"><use href="@Url.Content($"~/Content/Images/AiLabels/{Model.LabelFileName}.svg")#label" width="100%" height="100%"></use></svg>
