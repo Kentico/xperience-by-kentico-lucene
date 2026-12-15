@@ -59,8 +59,17 @@ public class ProductRepository
     /// </summary>
     /// <param name="productGuids">The collection of product content item GUIDs to retrieve.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
+    /// <remarks>
+    /// Promotions store the products an editor configured as content item GUIDs, so this is how a promotion rule
+    /// resolves a configured product that is not in the cart.
+    /// </remarks>
     public async Task<IEnumerable<IProductFields>> GetProductsByGuids(IEnumerable<Guid> productGuids, CancellationToken cancellationToken = default)
     {
+        if (!productGuids.Any())
+        {
+            return [];
+        }
+
         var products = await contentRetriever.RetrieveContentOfReusableSchemas<IProductFields>(
             [IProductFields.REUSABLE_FIELD_SCHEMA_NAME],
             new RetrieveContentOfReusableSchemasParameters
@@ -74,6 +83,40 @@ public class ProductRepository
         );
 
         return products;
+    }
+
+
+    /// <summary>
+    /// Retrieves content item GUIDs of the products from <paramref name="productGuids"/> that exist and are available for retrieval.
+    /// </summary>
+    /// <param name="productGuids">The collection of product content item GUIDs to check.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <remarks>
+    /// Only the content item GUID column is retrieved, so use this method when the product data is not needed.
+    /// </remarks>
+    public async Task<ISet<Guid>> GetExistingProductGuids(IEnumerable<Guid> productGuids, CancellationToken cancellationToken = default)
+    {
+        if (!productGuids.Any())
+        {
+            return new HashSet<Guid>();
+        }
+
+        var products = await contentRetriever.RetrieveContentOfReusableSchemas<IContentItemFieldsSource>(
+            [IProductFields.REUSABLE_FIELD_SCHEMA_NAME],
+            new RetrieveContentOfReusableSchemasParameters
+            {
+                WorkspaceNames = [DancingGoatConstants.COMMERCE_WORKSPACE_NAME]
+            },
+            query => query
+                .Where(where => where.WhereIn(nameof(IContentQueryDataContainer.ContentItemGUID), productGuids))
+                .Columns(nameof(IContentQueryDataContainer.ContentItemGUID)),
+            new RetrievalCacheSettings($"ExistingGuids_WhereIn_{nameof(IContentQueryDataContainer.ContentItemGUID)}_{string.Join("_", productGuids)}"),
+            cancellationToken
+        );
+
+        return products
+            .Select(product => product.SystemFields.ContentItemGUID)
+            .ToHashSet();
     }
 
 

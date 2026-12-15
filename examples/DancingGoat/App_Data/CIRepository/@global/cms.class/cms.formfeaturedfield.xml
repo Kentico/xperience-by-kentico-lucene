@@ -14,11 +14,6 @@
       <field column="FormFeaturedFieldGuid" columntype="guid" guid="9eed8946-40ad-464e-b529-defb59a2a84e" system="true" />
       <field column="FormFeaturedFieldLastModified" columnprecision="7" columntype="datetime" guid="d4106a73-9dd6-4f79-b9bb-b124d5e084d4" system="true" />
       <field column="FormFeaturedFieldIconClass" columnsize="200" columntype="text" guid="066f5eef-3e9c-4379-a41a-85303f342e51" system="true" />
-      <field column="FormFeaturedFieldEnabled" columnprecision="0" columntype="boolean" enabled="true" guid="a63f8d11-68cc-4a18-966c-728f8e1069b9" system="true">
-        <properties>
-          <defaultvalue>True</defaultvalue>
-        </properties>
-      </field>
     </form>
   </ClassFormDefinition>
   <ClassGUID>38815a72-92d5-4efe-bc35-563d034a671b</ClassGUID>
@@ -29,7 +24,6 @@
     <GUID>385e528a-e013-4a84-bad9-d5956408741a</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_FormFeaturedField</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

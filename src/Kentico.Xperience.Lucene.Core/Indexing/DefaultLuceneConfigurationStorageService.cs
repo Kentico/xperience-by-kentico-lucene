@@ -59,6 +59,7 @@ internal class DefaultLuceneConfigurationStorageService : ILuceneConfigurationSt
             LuceneIndexItemDisplayName = configuration.DisplayName ?? string.Empty,
             LuceneIndexItemStrategyName = configuration.StrategyName ?? string.Empty,
             LuceneIndexItemAnalyzerName = configuration.AnalyzerName ?? string.Empty,
+            LuceneIndexItemUseLanguageFallbacks = configuration.UseLanguageFallbacks,
             LuceneIndexItemRebuildHook = configuration.RebuildHook ?? string.Empty
         };
 
@@ -231,6 +232,7 @@ internal class DefaultLuceneConfigurationStorageService : ILuceneConfigurationSt
         indexInfo.LuceneIndexItemRebuildHook = configuration.RebuildHook ?? string.Empty;
         indexInfo.LuceneIndexItemStrategyName = configuration.StrategyName ?? string.Empty;
         indexInfo.LuceneIndexItemAnalyzerName = configuration.AnalyzerName ?? string.Empty;
+        indexInfo.LuceneIndexItemUseLanguageFallbacks = configuration.UseLanguageFallbacks;
         // The code name is immutable after creation: it names the index storage and is referenced by application code.
         indexInfo.LuceneIndexItemDisplayName = configuration.DisplayName ?? string.Empty;
 

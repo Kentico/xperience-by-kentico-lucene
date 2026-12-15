@@ -271,6 +271,7 @@ internal class DefaultLuceneIndexInspector : ILuceneIndexInspector
     {
         var strategy = serviceProvider.GetRequiredStrategy(index);
         var selected = await itemEnumerator.GetItemsAsync(index, cancellationToken);
+        var mappingContext = new LuceneDocumentMappingContext { IndexName = index.IndexName };
 
         var storedKeys = new HashSet<(Guid, string)>();
         var storedDocs = new List<(Guid Guid, string Language, string Type)>();
@@ -309,7 +310,7 @@ internal class DefaultLuceneIndexInspector : ILuceneIndexInspector
                 continue;
             }
 
-            var document = await strategy.MapToLuceneDocumentOrNull(item);
+            var document = await strategy.MapToLuceneDocumentOrNull(item, mappingContext, cancellationToken);
             if (document is null)
             {
                 skipped.Add(ToDiagnostic(item, item.IsSecured

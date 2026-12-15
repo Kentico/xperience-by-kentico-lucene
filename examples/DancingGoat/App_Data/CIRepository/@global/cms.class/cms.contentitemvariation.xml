@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<cms.class>
+  <ClassDisplayName>Content variation</ClassDisplayName>
+  <ClassFormDefinition>
+    <form>
+      <field column="ContentItemVariationID" columntype="integer" enabled="true" guid="e72fee71-0e78-4ec4-9e88-10433d16cb7b" isPK="true" system="true" />
+      <field column="ContentItemVariationGUID" columnprecision="0" columntype="guid" enabled="true" guid="768d4b5d-55dc-4188-95a5-983c5025c123" system="true" />
+      <field column="ContentItemVariationName" columnprecision="0" columnsize="100" columntype="text" enabled="true" guid="db45f71f-78d8-4af8-9021-0fdd99858b06" system="true" />
+      <field column="ContentItemVariationDisplayName" columnprecision="0" columnsize="100" columntype="text" enabled="true" guid="1c11055f-e556-4a40-83e6-50da96d124db" system="true" />
+      <field column="ContentItemVariationCreatedWhen" columnprecision="7" columntype="datetime" enabled="true" guid="0a094eab-d303-4510-af06-b3c58b12bd9c" system="true" />
+      <field allowempty="true" column="ContentItemVariationCreatedByUserID" columnprecision="0" columntype="integer" enabled="true" guid="353f8b88-e57b-4140-b9a9-d6df576c54aa" refobjtype="cms.user" reftype="NotRequired" system="true" />
+    </form>
+  </ClassFormDefinition>
+  <ClassGUID>d8cd1c63-1865-4d15-9d77-57ed9e180782</ClassGUID>
+  <ClassHasUnmanagedDbSchema>False</ClassHasUnmanagedDbSchema>
+  <ClassName>CMS.ContentItemVariation</ClassName>
+  <ClassResourceID>
+    <CodeName>CMS.ContentEngine</CodeName>
+    <GUID>eb76ebd1-752f-4969-a5b6-1fb984cae224</GUID>
+    <ObjectType>cms.resource</ObjectType>
+  </ClassResourceID>
+  <ClassTableName>CMS_ContentItemVariation</ClassTableName>
+  <ClassType>Other</ClassType>
+</cms.class>

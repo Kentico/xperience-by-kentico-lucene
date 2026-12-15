@@ -1,0 +1,73 @@
+@using DancingGoat.Models
+@using Kentico.Content.Web.Mvc.Routing
+
+@inject IPreferredLanguageRetriever currentLanguageRetriever
+
+@model ShoppingCartFreeGiftOfferViewModel
+
+@* The gift picker of one promotion, under its free gift items. It is open by default; freeGiftSection.js keeps it closed once the customer closes it, and opens it when the customer removes a gift or adding a gift failed. *@
+@{
+    var routeData = new Dictionary<string, string> { { "languageName", currentLanguageRetriever.Get() } };
+    var offerId = $"gift-offer-{Model.PromotionId}";
+    var hasError = Model.ClaimableGifts.Any(claimableGift => claimableGift.ContentItemId == Model.GiftMissingVariantContentItemId);
+    var heading = Model.RemainingQuantity > 1 ? HtmlLocalizer["Choose your free gifts"] : HtmlLocalizer["Choose your free gift"];
+}
+
+<div class="cart-gift-offer" data-gift-offer="@Model.PromotionId" data-gift-offer-open="@(hasError ? "true" : "false")">
+    <button type="button" class="cart-gift-toggle" data-gift-toggle data-cart-focus="gift-@Model.PromotionId" aria-expanded="true" aria-controls="@offerId-panel">
+        <span>@heading</span>
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"></path></svg>
+        <span class="chip">@HtmlLocalizer["{0} left", Model.RemainingQuantity]</span>
+    </button>
+    <div class="cart-card cart-gift-panel" id="@offerId-panel">
+        @foreach (var claimableGift in Model.ClaimableGifts)
+        {
+            var variantSelectId = $"{offerId}-{claimableGift.ContentItemId}-variant";
+            var variantErrorId = $"{variantSelectId}-error";
+            var hasVariantError = claimableGift.HasVariants && claimableGift.ContentItemId == Model.GiftMissingVariantContentItemId;
+
+            <div class="cart-line cart-claimable-gift">
+                <partial name="_ShoppingCartThumbnail" model="(claimableGift.ImageUrl, claimableGift.DetailUrl)" />
+                <form class="cart-line-body" data-cart-form asp-action="ClaimGift" asp-controller="DancingGoatShoppingCart" asp-all-route-data="@routeData" method="post">
+                    <input type="hidden" name="promotionId" value="@Model.PromotionId" />
+                    <input type="hidden" name="contentItemId" value="@claimableGift.ContentItemId" />
+
+                    <div class="cart-line-main">
+                        <a class="cart-name" href="@claimableGift.DetailUrl">@claimableGift.Name</a>
+                        <div class="cart-meta">
+                            @if (!string.IsNullOrEmpty(claimableGift.Sku))
+                            {
+                                <span class="cart-sku">@claimableGift.Sku</span><text> &middot; </text>
+                            }
+                            @Model.PromotionName
+                            <br />
+                            @HtmlLocalizer["Quantity"]: 1
+                        </div>
+                        @if (claimableGift.HasVariants)
+                        {
+                            <label class="visually-hidden" for="@variantSelectId">@HtmlLocalizer["Variant of {0}", claimableGift.Name]</label>
+                            <div class="select-wrap">
+                                <select id="@variantSelectId" name="variantId" class="select @(hasVariantError ? "input-validation-error" : null)" aria-invalid="@(hasVariantError ? "true" : null)" aria-describedby="@(hasVariantError ? variantErrorId : null)">
+                                    <option value="" selected>@HtmlLocalizer["Choose variant"]</option>
+                                    @foreach (var variant in claimableGift.Variants)
+                                    {
+                                        <option value="@variant.VariantId">@variant.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            @if (hasVariantError)
+                            {
+                                <p class="field-validation-error" id="@variantErrorId">@HtmlLocalizer["Choose a variant for your free {0}.", claimableGift.Name]</p>
+                            }
+                        }
+                    </div>
+
+                    <div class="cart-line-side">
+                        <div class="line-total"><s class="price-old"><price>@claimableGift.UnitPrice</price></s> <span>@HtmlLocalizer["Free"]</span></div>
+                        <button type="submit" class="btn btn-outline cart-gift-add" data-cart-focus="gift-@Model.PromotionId" data-cart-announce="@HtmlLocalizer["Free gift added to your cart."]">@HtmlLocalizer["Add to cart"] <span class="visually-hidden">@claimableGift.Name</span></button>
+                    </div>
+                </form>
+            </div>
+        }
+    </div>
+</div>

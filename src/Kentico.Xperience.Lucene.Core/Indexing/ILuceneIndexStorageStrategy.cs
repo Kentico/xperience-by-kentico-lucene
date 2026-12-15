@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 
 using CmsDirectory = CMS.IO.Directory;
 using CmsDirectoryInfo = CMS.IO.DirectoryInfo;
+using CmsFile = CMS.IO.File;
 using CmsPath = CMS.IO.Path;
 
 namespace Kentico.Xperience.Lucene.Core.Indexing;
@@ -70,40 +71,44 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
     private readonly IHostEnvironment environment;
 
     public GenerationStorageStrategy()
+        : this(Service.Resolve<IEventLogService>(), Service.Resolve<IHostEnvironment>())
     {
-        eventLogService = Service.Resolve<IEventLogService>();
-        environment = Service.Resolve<IHostEnvironment>();
     }
 
+    internal GenerationStorageStrategy(IEventLogService eventLogService, IHostEnvironment environment)
+    {
+        this.eventLogService = eventLogService;
+        this.environment = environment;
+    }
+
+    /// <remarks>
+    /// Returns one model per index folder. Its taxonomy path always carries the index folder's own published
+    /// flag, whether or not that taxonomy folder exists. A taxonomy folder of the other flag belongs to a
+    /// different state of the generation (one being published, or a stray left behind by a race) and must
+    /// never be paired with this index: its facet ordinals do not match the index's documents. Within a
+    /// generation the unpublished folder is listed first, so <c>MaxBy(Generation)</c> picks the generation
+    /// a rebuild is writing into.
+    /// </remarks>
     public IEnumerable<IndexStorageModel> GetExistingIndices(string indexStoragePath)
     {
         if (!CmsDirectory.Exists(indexStoragePath))
         {
-            yield break;
+            return [];
         }
 
-        var grouped = CmsDirectory.GetDirectories(indexStoragePath)
+        return CmsDirectory.GetDirectories(indexStoragePath)
             .Select(ParseIndexStorageModel)
-            .Where(x => x.Success)
-            .GroupBy(x => x.Result?.Generation ?? -1);
-
-        foreach (var result in grouped)
-        {
-            var indexDir = result.FirstOrDefault(x => string.IsNullOrWhiteSpace(x.Result?.TaxonomyName));
-            var taxonomyDir = result.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Result?.TaxonomyName));
-
-            if (indexDir is { Success: true, Result: var (_, generation, published, _) })
-            {
-                // The taxonomy folder carries its own published flag, which normally matches the index
-                // folder's. Mirror the index folder when it is missing - formatting it as unpublished would
-                // point a published generation at the directory a rebuild writes into (and then renames).
-                string taxonomyPath = taxonomyDir is { Success: true, Result: var (_, _, taxonomyPublished, _) }
-                    ? FormatTaxonomyPath(indexStoragePath, generation, taxonomyPublished)
-                    : FormatTaxonomyPath(indexStoragePath, generation, published);
-                string relativePath = FormatPath(indexStoragePath, generation, published);
-                yield return new IndexStorageModel(relativePath, taxonomyPath, generation, published);
-            }
-        }
+            .Where(x => x.Success && string.IsNullOrWhiteSpace(x.Result!.TaxonomyName))
+            .Select(x => x.Result!)
+            .DistinctBy(x => (x.Generation, x.IsPublished))
+            .OrderBy(x => x.Generation)
+            .ThenBy(x => x.IsPublished)
+            .Select(x => new IndexStorageModel(
+                FormatPath(indexStoragePath, x.Generation, x.IsPublished),
+                FormatTaxonomyPath(indexStoragePath, x.Generation, x.IsPublished),
+                x.Generation,
+                x.IsPublished))
+            .ToList();
     }
 
     public string FormatPath(string indexRoot, int generation, bool isPublished) =>
@@ -112,8 +117,37 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
     public string FormatTaxonomyPath(string indexRoot, int generation, bool isPublished) =>
         CmsPath.Combine(indexRoot, $"i-g{generation:0000000}-p_{isPublished}_taxonomy").Replace('\\', '/');
 
+    /// <remarks>
+    /// <para>
+    /// Publishing is a no-op when the generation is already published or its unpublished index folder no
+    /// longer exists - for example when the last generation was already published, so the caller asked to
+    /// publish a generation nobody created, or a concurrent reset removed it.
+    /// </para>
+    /// <para>
+    /// Any folder already sitting at a published destination of this generation is a stale copy (a stray
+    /// left behind by an earlier race, or a superseded publish) and is moved to the trash first. Keeping it
+    /// would either fail the rename or pair the new index with a taxonomy whose ordinals do not match it.
+    /// </para>
+    /// <para>
+    /// The taxonomy folder is renamed before the index folder. Readers discover the published generation by
+    /// its index folder, so by the time a reader can see the published index its taxonomy is already in
+    /// place; renaming the index first opened a window where a reader saw a published index without its
+    /// published taxonomy.
+    /// </para>
+    /// <para>
+    /// Folder checks use <see cref="FolderExists"/> and renames use <see cref="MoveFolder"/> instead of
+    /// <c>CMS.IO.Directory.Exists</c> and <c>Move</c>. Kentico's Azure Blob storage provider matches a folder
+    /// by name prefix, so <c>i-g0000001-p_True</c> "exists" once <c>i-g0000001-p_True_taxonomy</c> does,
+    /// and the index rename after the taxonomy rename would fail with "already exists".
+    /// </para>
+    /// </remarks>
     public void PublishIndex(IndexStorageModel storage)
     {
+        if (storage.IsPublished)
+        {
+            return;
+        }
+
         bool lockAcquired = false;
         var fileLock = new FileLock(LuceneIndexLockHelper.GetLockFilePath(storage.Path, environment));
 
@@ -121,39 +155,51 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
         {
             lockAcquired = fileLock.WaitForLock(LuceneIndexLockHelper.LOCK_WAIT_TIMEOUT);
 
-            string root = CmsPath.Combine(storage.Path, "..");
-            var published = storage with
-            {
-                IsPublished = true,
-                Path = FormatPath(root, storage.Generation, true),
-                TaxonomyPath = FormatTaxonomyPath(root, storage.Generation, true)
-            };
+            string root = GetParentPath(storage.Path);
+            string sourceTaxonomyPath = FormatTaxonomyPath(root, storage.Generation, false);
+            string publishedPath = FormatPath(root, storage.Generation, true);
+            string publishedTaxonomyPath = FormatTaxonomyPath(root, storage.Generation, true);
 
-            MoveWithRetry(storage.Path, published.Path);
-
-            if (CmsDirectory.Exists(storage.TaxonomyPath))
+            if (!FolderExists(storage.Path))
             {
-                try
+                Trace.WriteLine($"P={storage.Path}: nothing to publish", $"GenerationStorageStrategy.{nameof(PublishIndex)}");
+                return;
+            }
+
+            // Index first: if its stale copy cannot be moved away (e.g. still held by a reader on another
+            // server), nothing has changed yet and the previously published generation stays intact.
+            MoveToTrashWithRetry(root, publishedPath, $"{storage.Generation:0000000}_published");
+            MoveToTrashWithRetry(root, publishedTaxonomyPath, $"{storage.Generation:0000000}_published_taxon");
+
+            bool taxonomyMoved = false;
+            if (FolderExists(sourceTaxonomyPath))
+            {
+                MoveWithRetry(sourceTaxonomyPath, publishedTaxonomyPath);
+                taxonomyMoved = true;
+            }
+
+            try
+            {
+                MoveWithRetry(storage.Path, publishedPath);
+            }
+            catch (IOException)
+            {
+                // Restore the taxonomy folder so the generation stays consistently unpublished and can be
+                // published again later.
+                if (taxonomyMoved)
                 {
-                    MoveWithRetry(storage.TaxonomyPath, published.TaxonomyPath);
-                }
-                catch (IOException)
-                {
-                    // Restore the index folder so the generation stays consistently unpublished and can be
-                    // published again later. Leaving it renamed would pair a published index folder with an
-                    // unpublished taxonomy folder, which no path resolution can express.
                     try
                     {
-                        CmsDirectory.Move(published.Path, storage.Path);
+                        MoveFolder(publishedTaxonomyPath, sourceTaxonomyPath);
                     }
                     catch (IOException rollbackEx)
                     {
                         eventLogService.LogError(nameof(GenerationStorageStrategy), nameof(PublishIndex),
-                            $"Could not restore the index folder '{published.Path}' to '{storage.Path}' after a failed taxonomy publish. {rollbackEx.Message}");
+                            $"Could not restore the taxonomy folder '{publishedTaxonomyPath}' to '{sourceTaxonomyPath}' after a failed index publish. {rollbackEx.Message}");
                     }
-
-                    throw;
                 }
+
+                throw;
             }
         }
         finally
@@ -163,6 +209,151 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
                 fileLock.Release();
             }
         }
+    }
+
+
+    /// <summary>
+    /// Indicates whether a folder with exactly this name exists in its parent folder.
+    /// </summary>
+    /// <remarks>
+    /// Use instead of <c>CMS.IO.Directory.Exists</c> for generation folders. Kentico's Azure Blob storage
+    /// provider lists blobs with the path as a prefix (no trailing slash), so it reports
+    /// <c>i-g0000001-p_True</c> as existing when only <c>i-g0000001-p_True_taxonomy</c> does. Listing the
+    /// parent's subfolders is exact on every provider. Names compare ignoring case: Azure lowercases paths.
+    /// </remarks>
+    internal static bool FolderExists(string path)
+    {
+        string normalized = path.Replace('\\', '/').TrimEnd('/');
+        string root = GetParentPath(normalized);
+        if (root.Length == 0 || !CmsDirectory.Exists(root))
+        {
+            return false;
+        }
+
+        return ContainsFolder(CmsDirectory.GetDirectories(root), GetFolderName(normalized));
+    }
+
+
+    /// <summary>
+    /// Indicates whether one of the paths ends with exactly the given folder name, ignoring case.
+    /// </summary>
+    internal static bool ContainsFolder(IEnumerable<string> folderPaths, string name) =>
+        folderPaths.Any(x => string.Equals(GetFolderName(x), name, StringComparison.OrdinalIgnoreCase));
+
+
+    /// <summary>
+    /// Gets the last segment of a folder or file path. Accepts either separator and a trailing separator.
+    /// </summary>
+    internal static string GetFolderName(string path)
+    {
+        string trimmed = path.TrimEnd('/', '\\');
+        int separator = trimmed.LastIndexOfAny(['/', '\\']);
+
+        return separator < 0 ? trimmed : trimmed[(separator + 1)..];
+    }
+
+
+    /// <summary>
+    /// Renames a generation folder.
+    /// </summary>
+    /// <remarks>
+    /// On local storage this is <c>CMS.IO.Directory.Move</c>, an atomic rename. On external storage it copies
+    /// the folder's files and then deletes the source, as the provider's own move does, but it checks the
+    /// destination with <see cref="FolderExists"/>. Kentico's Azure provider refuses to move to
+    /// <c>i-g0000001-p_True</c> when <c>i-g0000001-p_True_taxonomy</c> exists, because its existence check
+    /// matches by name prefix. Generation folders hold only files. A failed copy removes the partial
+    /// destination and leaves the source intact.
+    /// </remarks>
+    private static void MoveFolder(string source, string destination)
+    {
+        if (!CMS.IO.StorageHelper.IsExternalStorage(source))
+        {
+            CmsDirectory.Move(source, destination);
+            return;
+        }
+
+        if (!FolderExists(source))
+        {
+            throw new DirectoryNotFoundException($"Path '{source}' does not exist.");
+        }
+
+        if (FolderExists(destination))
+        {
+            throw new IOException($"Path '{destination}' already exists.");
+        }
+
+        CmsDirectory.CreateDirectory(destination);
+        try
+        {
+            foreach (string file in CmsDirectory.GetFiles(source))
+            {
+                // Overwrite: the destination is new, but Kentico's Amazon S3 provider keeps "exists" cached for the
+                // files of a folder it deleted earlier in the same request, and a plain copy skips "existing" files.
+                CmsFile.Copy(file, CmsPath.Combine(destination, GetFolderName(file)), true);
+            }
+        }
+        catch
+        {
+            TryDeleteFolder(destination);
+            throw;
+        }
+
+        CmsDirectory.Delete(source, true);
+    }
+
+
+    private static void TryDeleteFolder(string path)
+    {
+        try
+        {
+            CmsDirectory.Delete(path, true);
+        }
+        catch (IOException)
+        {
+            // Best effort: the next publish moves a leftover destination to the trash first.
+        }
+    }
+
+
+    /// <summary>
+    /// Moves a folder, if it exists, into the trash folder under a unique name, retrying a locked folder.
+    /// </summary>
+    private void MoveToTrashWithRetry(string root, string folder, string label)
+    {
+        if (!FolderExists(folder))
+        {
+            return;
+        }
+
+        MoveWithRetry(folder, GetTrashPath(root, label));
+    }
+
+
+    /// <summary>
+    /// Gets a unique destination inside the trash folder, creating the trash folder when needed. Unique names
+    /// keep a folder whose deletion failed earlier (still locked) from blocking later removals.
+    /// </summary>
+    private static string GetTrashPath(string root, string label)
+    {
+        string trashRoot = CmsPath.Combine(root, IndexDeletionDirectoryName);
+        if (!CmsDirectory.Exists(trashRoot))
+        {
+            CmsDirectory.CreateDirectory(trashRoot);
+        }
+
+        return CmsPath.Combine(trashRoot, $"{label}_{Guid.NewGuid():N}").Replace('\\', '/');
+    }
+
+
+    /// <summary>
+    /// Gets the index root from the path of one of its generation folders.
+    /// </summary>
+    private static string GetParentPath(string generationPath)
+    {
+        string trimmed = generationPath.Replace('\\', '/').TrimEnd('/');
+        int separator = trimmed.LastIndexOf('/');
+
+        return separator < 0 ? string.Empty : trimmed[..separator];
     }
 
     /// <summary>
@@ -184,7 +375,7 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
         {
             try
             {
-                CmsDirectory.Move(source, destination);
+                MoveFolder(source, destination);
                 return;
             }
             catch (IOException ioex)
@@ -238,30 +429,31 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
         {
             pathLockAcquired = fileLock.WaitForLock(LuceneIndexLockHelper.LOCK_WAIT_TIMEOUT);
 
-            (string? path, string? taxonomyPath, int generation, bool _) = storage;
+            (string? path, string? taxonomyPath, int generation, bool published) = storage;
 
-            string delBase = CmsPath.Combine(path, "..", IndexDeletionDirectoryName);
-            if (!CmsDirectory.Exists(delBase))
+            string root = GetParentPath(path);
+            string label = $"{generation:0000000}_{(published ? "published" : "unpublished")}";
+
+            string? delPath = null;
+            if (FolderExists(path))
             {
-                CmsDirectory.CreateDirectory(delBase);
+                delPath = GetTrashPath(root, label);
+                try
+                {
+                    CmsDirectory.Move(path, delPath);
+                    Trace.WriteLine($"OP={path} NP={delPath}: removal scheduled", $"GenerationStorageStrategy.ScheduleRemoval");
+                }
+                catch (IOException ioex)
+                {
+                    Trace.WriteLine($"OP={path} NP={delPath}: {ioex}", $"GenerationStorageStrategy.ScheduleRemoval");
+                    // fail, directory is possibly locked by reader
+                    return false;
+                }
             }
 
-            string delPath = CmsPath.Combine(path, "..", IndexDeletionDirectoryName, $"{generation:0000000}");
-            try
+            if (!string.IsNullOrWhiteSpace(taxonomyPath) && FolderExists(taxonomyPath))
             {
-                CmsDirectory.Move(path, delPath);
-                Trace.WriteLine($"OP={path} NP={delPath}: removal scheduled", $"GenerationStorageStrategy.ScheduleRemoval");
-            }
-            catch (IOException ioex)
-            {
-                Trace.WriteLine($"OP={path} NP={delPath}: {ioex}", $"GenerationStorageStrategy.ScheduleRemoval");
-                // fail, directory is possibly locked by reader
-                return false;
-            }
-
-            if (!string.IsNullOrWhiteSpace(taxonomyPath) && CmsDirectory.Exists(taxonomyPath))
-            {
-                string delPathTaxon = CmsPath.Combine(path, "..", IndexDeletionDirectoryName, $"{generation:0000000}_taxon");
+                string delPathTaxon = GetTrashPath(root, $"{label}_taxon");
                 try
                 {
                     CmsDirectory.Move(taxonomyPath, delPathTaxon);
@@ -273,12 +465,16 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
                     Trace.WriteLine($"OP={taxonomyPath} NP={delPathTaxon}: {ioex}", $"GenerationStorageStrategy.ScheduleRemoval");
 
                     // restore index
-                    CmsDirectory.Move(delPath, path);
+                    if (delPath is not null)
+                    {
+                        // Its taxonomy folder is still in place, so the exact-name move is needed on Azure.
+                        MoveFolder(delPath, path);
+                    }
                     return false;
                 }
             }
 
-            return true;
+            return RemoveStrayTaxonomies(root, generation);
         }
         finally
         {
@@ -288,6 +484,47 @@ internal class GenerationStorageStrategy : ILuceneIndexStorageStrategy
             }
         }
     }
+
+    /// <summary>
+    /// Moves every taxonomy folder of the generation that has no index folder with the same published flag to
+    /// the trash. Such a folder is never paired with an index (see <see cref="GetExistingIndices"/>), so nothing
+    /// else would ever remove it, and a later publish of the generation would collide with it.
+    /// </summary>
+    /// <returns><see langword="false"/> when a stray folder could not be moved.</returns>
+    private bool RemoveStrayTaxonomies(string root, int generation)
+    {
+        if (!CmsDirectory.Exists(root))
+        {
+            return true;
+        }
+
+        bool success = true;
+        var strays = CmsDirectory.GetDirectories(root)
+            .Select(ParseIndexStorageModel)
+            .Where(x => x.Success && x.Result!.Generation == generation && !string.IsNullOrWhiteSpace(x.Result.TaxonomyName))
+            .Select(x => x.Result!)
+            .Where(x => !FolderExists(FormatPath(root, x.Generation, x.IsPublished)))
+            .ToList();
+
+        foreach (var stray in strays)
+        {
+            string strayPath = stray.Path;
+            string delPath = GetTrashPath(root, $"{generation:0000000}_stray_taxon");
+            try
+            {
+                CmsDirectory.Move(strayPath, delPath);
+                Trace.WriteLine($"OP={strayPath} NP={delPath}: removal scheduled", $"GenerationStorageStrategy.ScheduleRemoval");
+            }
+            catch (IOException ioex)
+            {
+                Trace.WriteLine($"OP={strayPath} NP={delPath}: {ioex}", $"GenerationStorageStrategy.ScheduleRemoval");
+                success = false;
+            }
+        }
+
+        return success;
+    }
+
 
     public async Task<bool> DeleteIndex(string indexStoragePath)
     {

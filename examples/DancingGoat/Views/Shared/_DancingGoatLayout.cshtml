@@ -38,7 +38,7 @@
     <meta charset="UTF-8" />
     <vc:seo-metadata page-model="Model" page-title="@((string)ViewBag.Title)" />
     <link rel="icon" href="~/content/images/favicon.svg" type="image/svg+xml" />
-    <link href="~/Content/Styles/Site.css" rel="stylesheet" type="text/css" />
+    <link href="~/Content/Styles/Site.css" rel="stylesheet" type="text/css" asp-append-version="true" />
     @RenderSection("styles", required: false)
     @Html.Kentico().ActivityLoggingScriptV2()
     <page-builder-styles />
@@ -138,7 +138,7 @@
     <script src="~/Scripts/cartRequest.js" asp-append-version="true" defer></script>
     <script src="~/Scripts/toast.js" asp-append-version="true" defer></script>
     <script src="~/Scripts/addToCart.js" asp-append-version="true" defer></script>
-    <script src="~/Scripts/aiScope.js" defer></script>
+    <script src="~/Scripts/aiScope.js" asp-append-version="true" defer></script>
     <page-builder-scripts />
     @RenderSection("scripts", required: false)
 </body>

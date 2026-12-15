@@ -16,8 +16,8 @@ Mapping Lucene indexes to an external storage provider is the recommended approa
 When external storage is configured:
 
 - Index data **persists across deployments and instance restarts**.
-- All application instances **share the same index files** — no duplication, no sync needed.
-- Web farm synchronization tasks for index operations are **automatically disabled** (the system detects external storage and skips them).
+- All application instances **share the same index files** — no duplication.
+- Index operations are **not replicated** with web farm tasks (the system detects external storage). Only a small invalidation task is sent so other instances reopen the changed index. See [Auto-Scaling](Auto-Scaling.md).
 - There is **no need for reindexing** after deployment.
 
 ### Using Automatic Storage Path Mapping

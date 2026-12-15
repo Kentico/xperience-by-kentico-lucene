@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<contentitemdata.dancinggoat.searchpage>
+  <ContentItemDataCommonDataID>
+    <GUID>956b85d1-e370-449b-b8da-dd0b40bf2373</GUID>
+    <ObjectType>cms.contentitemcommondata</ObjectType>
+    <Parent>
+      <CodeName>BuscarEnIndiceEspanol-sv5qpeq6</CodeName>
+      <GUID>b2bfb1ac-3265-41a2-8a3b-a53272d104e9</GUID>
+      <ObjectType>cms.contentitem</ObjectType>
+    </Parent>
+  </ContentItemDataCommonDataID>
+  <ContentItemDataGUID>695dd09c-8e3b-42ca-ad2c-76f518461d9d</ContentItemDataGUID>
+</contentitemdata.dancinggoat.searchpage>

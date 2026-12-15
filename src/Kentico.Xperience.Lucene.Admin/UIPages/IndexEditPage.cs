@@ -45,6 +45,7 @@ public sealed record IndexConfigurationData(
     string AnalyzerName,
     string RebuildHook,
     IReadOnlyList<string> LanguageNames,
+    bool UseLanguageFallbacks,
     IReadOnlyList<WizardOption> ReusableContentTypes,
     IReadOnlyList<IndexConfigurationChannel> Channels);
 
@@ -74,6 +75,9 @@ public sealed class IndexSettingsArguments
 public sealed class LanguagesSectionArguments
 {
     public List<string> LanguageNames { get; set; } = [];
+
+    /// <summary>Whether rebuilds include content from fallback languages. Null keeps the stored value.</summary>
+    public bool? UseLanguageFallbacks { get; set; }
 }
 
 public sealed class ReusableSectionArguments
@@ -114,7 +118,7 @@ public class IndexEditPage : Page<IndexConfigurationClientProperties>
 {
     internal const string TEMPLATE = "@kentico/xperience-integrations-lucene-admin/IndexConfiguration";
 
-    internal const string SavedMessage = "Index edited. Saving does not rebuild the index. Rebuild after changing channels, paths, content types, languages, the analyzer or the strategy.";
+    internal const string SavedMessage = "Index edited. Saving does not rebuild the index. Rebuild after changing channels, paths, content types, languages, language fallbacks, the analyzer or the strategy.";
 
     private const string WebPagesApplicationPrefix = "Kentico.Xperience.Application.WebPages_";
 
@@ -213,6 +217,7 @@ public class IndexEditPage : Page<IndexConfigurationClientProperties>
             var languages = (arguments.LanguageNames ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
             model.LanguageNames = languages;
+            model.UseLanguageFallbacks = arguments.UseLanguageFallbacks ?? model.UseLanguageFallbacks;
 
             return languages.Count == 0 || languages.Exists(l => !known.Contains(l))
                 ? ["Select at least one existing language."]
@@ -397,6 +402,7 @@ public class IndexEditPage : Page<IndexConfigurationClientProperties>
             AnalyzerName = ResolveOption(stored.AnalyzerName, AnalyzerStorage.Analyzers.Keys),
             RebuildHook = stored.RebuildHook,
             LanguageNames = stored.LanguageNames.ToList(),
+            UseLanguageFallbacks = stored.UseLanguageFallbacks,
             ReusableContentTypeNames = stored.ReusableContentTypeNames.ToList(),
             Channels = stored.Channels.ToList(),
         };
@@ -443,6 +449,7 @@ public class IndexEditPage : Page<IndexConfigurationClientProperties>
             ResolveOption(model.AnalyzerName, AnalyzerStorage.Analyzers.Keys),
             model.RebuildHook ?? "",
             model.LanguageNames.ToList(),
+            model.UseLanguageFallbacks,
             model.ReusableContentTypeNames.Select(t => new WizardOption(t, Label(t, null))).ToList(),
             model.Channels
                 .Select(c => new IndexConfigurationChannel(

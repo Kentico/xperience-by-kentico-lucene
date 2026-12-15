@@ -37,6 +37,7 @@
       <field allowempty="true" column="ScheduledTaskConfigurationObjectType" columnsize="100" columntype="text" guid="c0144c6b-2105-4543-9e41-6f017fb58a69" system="true" />
       <field allowempty="true" column="ScheduledTaskConfigurationObjectID" columntype="integer" guid="944b2dbf-fd97-41e3-8788-fc47d5158a30" system="true" />
       <field allowempty="true" column="ScheduledTaskConfigurationExecutingServerName" columnsize="200" columntype="text" guid="21247dd8-8c7a-47c9-b925-fc9ba485f9ba" system="true" />
+      <field allowempty="true" column="ScheduledTaskConfigurationClaimExpiresWhen" columnprecision="7" columntype="datetime" guid="a4257610-d399-4bf9-807c-ab6c1f676003" system="true" />
       <field column="ScheduledTaskConfigurationIsSystem" columnprecision="0" columntype="boolean" enabled="true" guid="15887877-f1a4-4381-96c0-36d37c79c46a" system="true">
         <properties>
           <defaultvalue>False</defaultvalue>
@@ -57,7 +58,6 @@
     <GUID>1017a016-7671-4bca-a5b0-8ea84dae01fa</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_ScheduledTaskConfiguration</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

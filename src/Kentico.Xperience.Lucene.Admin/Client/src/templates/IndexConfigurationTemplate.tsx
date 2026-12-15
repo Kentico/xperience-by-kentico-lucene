@@ -46,7 +46,11 @@ type Draft =
       analyzerName: string;
       rebuildHook: string;
     }
-  | { readonly kind: "languages"; languageNames: string[] }
+  | {
+      readonly kind: "languages";
+      languageNames: string[];
+      useLanguageFallbacks: boolean;
+    }
   | { readonly kind: "reusable"; contentTypeNames: string[] }
   | {
       readonly kind: "channel";
@@ -361,7 +365,7 @@ export const IndexConfigurationTemplate = (
   >("SaveIndexSettings");
   const saveLanguages = useCommandResult<
     IndexConfigurationSaveResult,
-    { languageNames: string[] }
+    { languageNames: string[]; useLanguageFallbacks: boolean }
   >("SaveLanguages");
   const saveReusable = useCommandResult<
     IndexConfigurationSaveResult,
@@ -463,7 +467,12 @@ export const IndexConfigurationTemplate = (
         );
         break;
       case "languages":
-        void run(() => saveLanguages({ languageNames: draft.languageNames }));
+        void run(() =>
+          saveLanguages({
+            languageNames: draft.languageNames,
+            useLanguageFallbacks: draft.useLanguageFallbacks,
+          }),
+        );
         break;
       case "reusable":
         void run(() =>
@@ -642,6 +651,19 @@ export const IndexConfigurationTemplate = (
                   }}
                 />
               ))}
+              <Checkbox
+                label="Use language fallbacks"
+                disabled={busy}
+                checked={draft.useLanguageFallbacks}
+                onChange={(_, checked) => {
+                  update({ useLanguageFallbacks: checked });
+                }}
+              />
+              <span style={secondaryText}>
+                Include content from fallback languages when a selected language
+                variant is unavailable. Rebuild the index after changing this
+                setting.
+              </span>
             </Stack>
           </div>
         );
@@ -856,6 +878,7 @@ export const IndexConfigurationTemplate = (
             open({
               kind: "languages",
               languageNames: [...config.languageNames],
+              useLanguageFallbacks: config.useLanguageFallbacks,
             });
           }}
         >
@@ -865,6 +888,10 @@ export const IndexConfigurationTemplate = (
               describe(props.languages, l),
             )}
             emptyText="No languages"
+          />
+          <TextWithLabel
+            label="Language fallbacks"
+            value={config.useLanguageFallbacks ? "Used" : "Not used"}
           />
         </SectionCard>
         <SectionCard

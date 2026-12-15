@@ -1,5 +1,15 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <cms.class>
+  <ClassCodeGenerationSettings>
+    <Data>
+      <DisplayNameColumn>LuceneIndexLanguageItemName</DisplayNameColumn>
+      <GUIDColumn>LuceneIndexLanguageItemGuid</GUIDColumn>
+      <NameSpace>Kentico.Xperience.Lucene.Core</NameSpace>
+      <ObjectType>kenticolucene.luceneindexlanguageitem</ObjectType>
+      <UseIdHashtable>False</UseIdHashtable>
+      <UseNameHashtable>False</UseNameHashtable>
+    </Data>
+  </ClassCodeGenerationSettings>
   <ClassDisplayName>Lucene Indexed Language Item</ClassDisplayName>
   <ClassFormDefinition>
     <form>

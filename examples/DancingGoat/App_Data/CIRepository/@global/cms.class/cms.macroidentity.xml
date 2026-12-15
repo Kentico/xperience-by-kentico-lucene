@@ -18,7 +18,6 @@
     <GUID>313656bc-0d27-4911-80fb-00a69012ba46</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_MacroIdentity</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

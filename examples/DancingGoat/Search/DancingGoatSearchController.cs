@@ -1,5 +1,11 @@
 #nullable enable
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
 using DancingGoat;
 using DancingGoat.Models;
 using DancingGoat.Search;
@@ -15,12 +21,14 @@ using Microsoft.AspNetCore.Mvc;
 namespace DancingGoat.Search;
 
 /// <summary>
-/// Handles requests for <see cref="SearchPage"/> pages. The page's language selects the indexed language,
-/// and the search state (query, filters, sort, paging) is read from the query string.
+/// Handles requests for <see cref="SearchPage"/> pages. The page template properties select the searched index,
+/// the page's language selects the indexed language, and the search state (query, filters, sort, paging) is read
+/// from the query string.
 /// </summary>
 public sealed class DancingGoatSearchController(
     DancingGoatSearchService searchService,
-    IPreferredLanguageRetriever preferredLanguageRetriever) : Controller
+    IPreferredLanguageRetriever preferredLanguageRetriever,
+    IPageBuilderTemplatePropertiesRetriever templatePropertiesRetriever) : Controller
 {
     public async Task<IActionResult> Index(
         string? query,
@@ -40,10 +48,15 @@ public sealed class DancingGoatSearchController(
             }
         }
 
+        var properties = templatePropertiesRetriever.Retrieve<DancingGoatSearchPageTemplateProperties>();
+        var indexName = properties.GetIndexName();
+
         var results = await searchService.Search(
+            indexName,
             query,
             preferredLanguageRetriever.Get(),
             filters,
+            properties.IncludeAllLanguages,
             User.Identity?.IsAuthenticated == true,
             pageSize,
             page,
@@ -51,6 +64,6 @@ public sealed class DancingGoatSearchController(
             sortBy,
             cancellationToken);
 
-        return new TemplateResult(new DancingGoatSearchPageViewModel(results, sortBy, Request.Path));
+        return new TemplateResult(new DancingGoatSearchPageViewModel(results, indexName, sortBy, Request.Path));
     }
 }

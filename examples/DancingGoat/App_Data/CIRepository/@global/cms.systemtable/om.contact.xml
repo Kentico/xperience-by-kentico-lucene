@@ -18,7 +18,6 @@
       <field allowempty="true" column="ContactCompanyName" columnprecision="0" columnsize="100" columntype="text" guid="c8415f67-aaf4-4d43-87d4-cb195df99a30" system="true" />
       <field allowempty="true" column="ContactJobTitle" columnprecision="0" columnsize="50" columntype="text" guid="2a60347a-6997-4fe1-90fc-ddc3e07d80c4" system="true" />
       <field column="ContactCreated" columnprecision="7" columntype="datetime" guid="770b979e-92f8-44c3-8d84-410135a6b409" system="true" />
-      <field allowempty="true" column="ContactStatusID" columnprecision="0" columntype="integer" guid="db330726-0a21-4714-9374-18991f8f2cd7" system="true" />
       <field allowempty="true" column="ContactMonitored" columnprecision="0" columntype="boolean" guid="cb68cef6-6a79-44d2-8b38-4afbf19c571a" system="true">
         <properties>
           <defaultvalue>False</defaultvalue>
@@ -61,7 +60,6 @@
     <GUID>0e4beef1-989c-4687-80ca-ae21fec09734</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>OM_Contact</ClassTableName>
   <ClassType>System</ClassType>
 </cms.systemtable>

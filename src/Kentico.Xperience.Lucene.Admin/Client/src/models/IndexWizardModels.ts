@@ -29,6 +29,7 @@ export interface CreateIndexArguments {
   readonly channels: WizardChannel[];
   readonly reusableContentTypes: string[];
   readonly languages: string[];
+  readonly useLanguageFallbacks: boolean;
   readonly analyzerName: string;
   readonly strategyName: string;
 }

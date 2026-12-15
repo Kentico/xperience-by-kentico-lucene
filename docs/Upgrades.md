@@ -1,5 +1,79 @@
 # Upgrades
 
+## 15.x -> 16.0.0
+
+Requires .NET 10 and Xperience by Kentico 31.6.0 or newer. See the [Library Version Matrix](../README.md#library-version-matrix).
+
+Removed obsolete API:
+
+- `LuceneIndexItemInfo.LuceneIndexItemChannelName`. Use `LuceneIncludedPathItemInfo.LuceneIncludedPathItemChannelName`.
+- The 5-parameter `LuceneIndexModel` constructor. Use the constructor that also takes the channels.
+- `LuceneIndexModel.ChannelName` and `LuceneConfigurationModel.ChannelName`. Use `WebsiteChannelName` on items of `Channels`.
+- `LuceneIndexModel.Paths` and `LuceneConfigurationModel.Paths`. Use `IncludedPaths` on items of `Channels`.
+- `LuceneIndex.WebSiteChannelName`. Since 13.0.0 it returned an empty string. To get an index's channel names, call `ILuceneConfigurationStorageService.GetIndexDataOrNullAsync(index.Identifier)` and read `WebsiteChannelName` on items of `Channels`.
+- `LuceneIndexConfigurationComponent`, `LuceneIndexConfigurationComponentProperties` and `LuceneIndexConfigurationComponentClientProperties`. No public replacement: the library has not used this form component since 13.0.0, and its successor is internal.
+
+The library now saves code generation settings on its module classes (`KenticoLucene.*`). If you use Continuous Integration, the first start after upgrading changes the six `@global/cms.class/kenticolucene.*.xml` files in your CI repository (a new `<ClassCodeGenerationSettings>` element). Store and commit them once. Lucene objects and their file names don't change.
+
+New index setting **Use language fallbacks** (`LuceneIndexModel.UseLanguageFallbacks`), stored in the new `LuceneIndexItemUseLanguageFallbacks` field of `KenticoLucene.LuceneIndexItem`. The library adds the field on the first start after upgrading. It defaults to `true` for new and existing indexes, which matches how earlier versions rebuilt indexes, so no action is needed. Set it to `false` and rebuild to index only content in the index's selected languages. See [Managing search indexes](Managing-Indexes.md).
+
+New index field **Display Name** (`LuceneIndexModel.DisplayName`, `LuceneIndex.DisplayName`), stored in the new `LuceneIndexItemDisplayName` field of `KenticoLucene.LuceneIndexItem` and added on the first start after upgrading. It is shown in the administration only. Existing indexes have no display name and show their code name. If you use Continuous Integration, store and commit `@global/cms.class/kenticolucene.luceneindexitem.xml` once.
+
+Strategies can override the new `ILuceneIndexingStrategy.GetSearchFieldDescriptors()` to offer typed filters for their fields in the index Search tab. The default returns no descriptors.
+
+Changed behavior:
+
+- Related items from `FindItemsToReindex` are now filtered by the index config, the same rules a rebuild uses.
+- Hand-built `IndexEventWebPageItemModel` instances need matching channel, language, tree path and content type names. Hand-built `IndexEventReusableItemModel` instances need a matching content type and language. Other items are skipped without a log message.
+- Rebuild indexes that use a custom strategy after upgrading. Items it added to the wrong index are no longer updated or removed by events.
+- Analyzers now default to `LuceneVersion.LUCENE_48`, as documented. Earlier versions used `LUCENE_30` unless you called `SetAnalyzerLuceneVersion`. If you never called it, rebuild your indexes after upgrading so indexed terms match how queries are analyzed. See [Text analyzing](Text-analyzing.md).
+
+`ILuceneIndexingStrategy` methods now receive the index they are called for and a cancellation token. One strategy can serve several indexes, and these methods are called once per index. The new `LuceneReindexContext` and `LuceneDocumentMappingContext` types have an `IndexName` property and may gain optional properties in future versions.
+
+Update the overrides in your custom strategies (`DefaultLuceneIndexingStrategy` subclasses or `ILuceneIndexingStrategy` implementations):
+
+Before:
+
+```csharp
+public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item)
+{
+    // ...
+}
+
+public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventWebPageItemModel changedItem)
+{
+    // ...
+}
+
+public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem)
+{
+    // ...
+}
+```
+
+After:
+
+```csharp
+public override async Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
+{
+    // context.IndexName is the index the document is created for.
+    // Pass cancellationToken to content queries.
+    // ...
+}
+
+public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventWebPageItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken)
+{
+    // ...
+}
+
+public override async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken)
+{
+    // ...
+}
+```
+
+Calls to `base` must pass the new arguments, for example `base.MapToLuceneDocumentOrNull(item, context, cancellationToken)`. See [Keeping indexed related content up to date](Custom-index-strategy.md#keeping-indexed-related-content-up-to-date) for an example that uses `context.IndexName` to query the index's channels.
+
 ## 12.5.0 -> 13.0.1
 
 The core custom module tables have been updated to add multi-channel search support.

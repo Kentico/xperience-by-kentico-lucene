@@ -18,7 +18,8 @@ import {
   Stack,
   TextWithLabel,
 } from "@kentico/xperience-admin-components";
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 import {
   ContentTypeSelector,
   type ContentTypeSelectorOption,

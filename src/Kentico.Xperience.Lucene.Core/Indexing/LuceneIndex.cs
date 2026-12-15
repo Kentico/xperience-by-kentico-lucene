@@ -1,4 +1,4 @@
-﻿using Kentico.Xperience.Lucene.Core.Store;
+using Kentico.Xperience.Lucene.Core.Store;
 
 using Lucene.Net.Analysis;
 using Lucene.Net.Analysis.Standard;
@@ -30,16 +30,15 @@ public sealed class LuceneIndex
 
 
     /// <summary>
-    /// The Name of the WebSiteChannel.
-    /// </summary>
-    [Obsolete("This property is no longer used. WebsiteChannelName is now used within Kentico.Xperience.Lucene.Core.Indexing.LuceneIndexChannelConfiguration and is a property of each channel configuration.")]
-    public string WebSiteChannelName { get; } = string.Empty;
-
-
-    /// <summary>
     /// The Language used on the WebSite on the Channel which is indexed.
     /// </summary>
     public List<string> LanguageNames { get; }
+
+
+    /// <summary>
+    /// Whether content retrieval for index rebuilds uses the configured language fallbacks.
+    /// </summary>
+    public bool UseLanguageFallbacks { get; }
 
 
     /// <summary>
@@ -75,6 +74,7 @@ public sealed class LuceneIndex
         IndexName = indexConfiguration.IndexName;
         DisplayName = indexConfiguration.DisplayName;
         LanguageNames = [.. indexConfiguration.LanguageNames];
+        UseLanguageFallbacks = indexConfiguration.UseLanguageFallbacks;
         IncludedReusableContentTypes = [.. indexConfiguration.ReusableContentTypeNames];
         ChannelConfigurations = [.. indexConfiguration.Channels];
 

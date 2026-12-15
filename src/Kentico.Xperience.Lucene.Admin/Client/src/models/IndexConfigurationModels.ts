@@ -23,6 +23,7 @@ export interface IndexConfigurationData {
   readonly analyzerName: string;
   readonly rebuildHook: string;
   readonly languageNames: string[];
+  readonly useLanguageFallbacks: boolean;
   readonly reusableContentTypes: ConfigurationOption[];
   readonly channels: IndexConfigurationChannel[];
 }

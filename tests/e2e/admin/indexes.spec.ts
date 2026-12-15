@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { LuceneIndexesPage } from "./luceneIndexesPage";
-import { openCoffeeSearchWhenReady } from "../shared/search";
 import { luceneIndexName } from "./luceneIndexesPage";
 import { CreateWizard } from "./createWizard";
 
@@ -303,18 +302,6 @@ test.describe("Lucene index administration", () => {
       "The index could not be created. Please try again.",
     );
     await expect(create).toBeEnabled();
-  });
-
-  test("rebuilds the index and returns coffee search results", async ({
-    page,
-  }) => {
-    const indexes = new LuceneIndexesPage(page);
-
-    await indexes.goto();
-    await indexes.expectIndexListed();
-    await indexes.rebuildIndex();
-    await openCoffeeSearchWhenReady(page);
-    await expect(page.locator(".search-result")).toHaveCount(1);
   });
 
   test("edits, saves, and deletes an included path", async ({

@@ -46,14 +46,6 @@ public sealed class LuceneConfigurationModel
     public string IndexName { get; set; } = "";
 
 
-    [Obsolete("The property is not used anymore. Use WebsiteChannelName on items of the Channels collection instead.")]
-    public string ChannelName { get; set; } = "";
-
-
-    [Obsolete("The property is not used anymore. Use IncludedPaths on items of the Channels collection instead.")]
-    public IEnumerable<LuceneIndexIncludedPath> Paths { get; set; } = Enumerable.Empty<LuceneIndexIncludedPath>();
-
-
     /// <summary>
     /// The configurations for different website channels associated with the index.
     /// </summary>
@@ -73,6 +65,16 @@ public sealed class LuceneConfigurationModel
     /// </summary>
     [GeneralSelectorComponent(dataProviderType: typeof(LanguageOptionsProvider), Label = "Indexed Languages", Order = 31)]
     public IEnumerable<string> LanguageNames { get; set; } = Enumerable.Empty<string>();
+
+
+    /// <summary>
+    /// Whether indexing queries use the configured language fallbacks.
+    /// </summary>
+    [CheckBoxComponent(
+        Label = "Use language fallbacks",
+        ExplanationText = "Include content from fallback languages when a selected language variant is unavailable. Rebuild the index after changing this setting.",
+        Order = 33)]
+    public bool UseLanguageFallbacks { get; set; } = true;
 
 
     /// <summary>
@@ -114,13 +116,11 @@ public sealed class LuceneConfigurationModel
         IndexName = luceneModel.IndexName;
         DisplayName = luceneModel.DisplayName;
         LanguageNames = luceneModel.LanguageNames;
+        UseLanguageFallbacks = luceneModel.UseLanguageFallbacks;
         StrategyName = ResolveOption(luceneModel.StrategyName, StrategyStorage.Strategies.Keys);
         AnalyzerName = ResolveOption(luceneModel.AnalyzerName, AnalyzerStorage.Analyzers.Keys);
         RebuildHook = luceneModel.RebuildHook;
-#pragma warning disable CS0618 // Type or member is obsolete
-        Paths = luceneModel.Paths;
-        ChannelName = luceneModel.ChannelName;
-#pragma warning restore CS0618 // Type or member is obsolete
+
         Channels = luceneModel.Channels;
         ReusableContentTypeNames = luceneModel.ReusableContentTypeNames;
     }
@@ -151,13 +151,11 @@ public sealed class LuceneConfigurationModel
             IndexName = IndexName,
             DisplayName = DisplayName,
             LanguageNames = LanguageNames,
+            UseLanguageFallbacks = UseLanguageFallbacks,
             AnalyzerName = AnalyzerName,
             StrategyName = StrategyName,
             RebuildHook = RebuildHook,
-#pragma warning disable CS0618 // Type or member is obsolete
-            Paths = Paths,
-            ChannelName = ChannelName,
-#pragma warning restore CS0618 // Type or member is obsolete
+
             Channels = Channels,
             ReusableContentTypeNames = ReusableContentTypeNames
         };

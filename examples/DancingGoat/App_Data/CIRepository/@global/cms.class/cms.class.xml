@@ -11,7 +11,6 @@
       <field column="ClassXmlSchema" columntype="longtext" guid="fa1ff4fd-b445-494b-9b34-538b978011c7" system="true" />
       <field column="ClassFormDefinition" columntype="longtext" guid="0e36af3b-04b5-477b-86d9-e4fedbb6acfd" system="true" />
       <field allowempty="true" column="ClassTableName" columnsize="100" columntype="text" guid="b211147b-2e77-4f0d-9546-e18990108532" system="true" />
-      <field allowempty="true" column="ClassShowTemplateSelection" columntype="boolean" guid="9d6a6d71-0f1a-49f3-810c-40b830a5cba9" system="true" />
       <field column="ClassLastModified" columntype="datetime" guid="b0efc357-062e-4db3-a772-4761673faa81" system="true" />
       <field column="ClassGUID" columntype="guid" guid="155ef725-c6a5-434f-90e6-f9a91f70d6cb" system="true" />
       <field allowempty="true" column="ClassConnectionString" columnsize="100" columntype="text" guid="81f850e0-0dbd-4298-aebf-3a73bdc3b8e4" system="true" />
@@ -44,7 +43,6 @@
     <GUID>ce1a65a0-80dc-4c53-b0e7-bdecf0aa8c02</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_Class</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

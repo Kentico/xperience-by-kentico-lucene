@@ -1,5 +1,15 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <cms.class>
+  <ClassCodeGenerationSettings>
+    <Data>
+      <DisplayNameColumn>LuceneIncludedPathItemChannelName</DisplayNameColumn>
+      <GUIDColumn>LuceneIncludedPathItemGuid</GUIDColumn>
+      <NameSpace>Kentico.Xperience.Lucene.Core</NameSpace>
+      <ObjectType>kenticolucene.luceneincludedpathitem</ObjectType>
+      <UseIdHashtable>False</UseIdHashtable>
+      <UseNameHashtable>False</UseNameHashtable>
+    </Data>
+  </ClassCodeGenerationSettings>
   <ClassDisplayName>Lucene Path Item</ClassDisplayName>
   <ClassFormDefinition>
     <form>

@@ -45,7 +45,7 @@ internal class DefaultLuceneTaskLogger : ILuceneTaskLogger
     {
         var taskType = GetTaskType(eventName);
 
-        await HandleEventInternal(webpageItem, eventName, taskType);
+        await HandleEventInternal(webpageItem, taskType);
     }
 
     /// <inheritdoc />
@@ -55,18 +55,24 @@ internal class DefaultLuceneTaskLogger : ILuceneTaskLogger
 
         foreach (var luceneIndex in indexManager.GetAllIndices())
         {
-            if (!reusableItem.IsIndexedByIndex(eventLogService, indexManager, luceneIndex.IndexName, eventName))
+            if (!reusableItem.IsIndexedByIndex(luceneIndex))
             {
                 continue;
             }
 
             var strategy = serviceProvider.GetRequiredStrategy(luceneIndex);
-            var toReindex = await strategy.FindItemsToReindex(reusableItem);
+            var context = new LuceneReindexContext { IndexName = luceneIndex.IndexName };
+            var toReindex = await strategy.FindItemsToReindex(reusableItem, context, CancellationToken.None);
 
             if (toReindex is not null)
             {
                 foreach (var item in toReindex)
                 {
+                    if (!IsIndexedByIndex(item, luceneIndex))
+                    {
+                        continue;
+                    }
+
                     if (taskType == LuceneTaskType.DELETE)
                     {
                         LogIndexTaskInternal(item, LuceneTaskType.DELETE, luceneIndex.IndexName);
@@ -129,17 +135,17 @@ internal class DefaultLuceneTaskLogger : ILuceneTaskLogger
                 || (securityChangeItem.IsSecured && luceneSearchOptions.IncludeSecuredItems)
             )
             {
-                await HandleEventInternal(webPageItem, eventName, LuceneTaskType.UPDATE);
+                await HandleEventInternal(webPageItem, LuceneTaskType.UPDATE);
             }
             else
             {
-                await HandleEventInternal(webPageItem, eventName, LuceneTaskType.DELETE);
+                await HandleEventInternal(webPageItem, LuceneTaskType.DELETE);
             }
         }
     }
 
     /// <inheritdoc />
-    public void LogIndexTask(LuceneQueueItem task)
+    public virtual void LogIndexTask(LuceneQueueItem task)
     {
         try
         {
@@ -154,22 +160,28 @@ internal class DefaultLuceneTaskLogger : ILuceneTaskLogger
     private void LogIndexTaskInternal(IIndexEventItemModel item, LuceneTaskType taskType, string indexName)
         => LogIndexTask(new LuceneQueueItem(item, taskType, indexName));
 
-    private async Task HandleEventInternal(IndexEventWebPageItemModel webpageItem, string eventName, LuceneTaskType taskType)
+    private async Task HandleEventInternal(IndexEventWebPageItemModel webpageItem, LuceneTaskType taskType)
     {
         foreach (var luceneIndex in indexManager.GetAllIndices())
         {
-            if (!webpageItem.IsIndexedByIndex(eventLogService, indexManager, luceneIndex.IndexName, eventName))
+            if (!webpageItem.IsIndexedByIndex(luceneIndex))
             {
                 continue;
             }
 
             var strategy = serviceProvider.GetRequiredStrategy(luceneIndex);
-            var toReindex = await strategy.FindItemsToReindex(webpageItem);
+            var context = new LuceneReindexContext { IndexName = luceneIndex.IndexName };
+            var toReindex = await strategy.FindItemsToReindex(webpageItem, context, CancellationToken.None);
 
             if (toReindex is not null)
             {
                 foreach (var item in toReindex)
                 {
+                    if (!IsIndexedByIndex(item, luceneIndex))
+                    {
+                        continue;
+                    }
+
                     if (taskType == LuceneTaskType.DELETE)
                     {
                         LogIndexTaskInternal(item, LuceneTaskType.DELETE, luceneIndex.IndexName);
@@ -187,6 +199,13 @@ internal class DefaultLuceneTaskLogger : ILuceneTaskLogger
             }
         }
     }
+
+    private static bool IsIndexedByIndex(IIndexEventItemModel item, LuceneIndex luceneIndex) => item switch
+    {
+        IndexEventWebPageItemModel page => page.IsIndexedByIndex(luceneIndex),
+        IndexEventReusableItemModel reusable => reusable.IsIndexedByIndex(luceneIndex),
+        _ => true
+    };
 
     private static LuceneTaskType GetTaskType(string eventName)
     {

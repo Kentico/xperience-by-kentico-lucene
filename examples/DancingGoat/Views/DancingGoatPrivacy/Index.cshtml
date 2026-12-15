@@ -41,7 +41,7 @@
                         <div class="consent-item place-block">
                             <div>
                                 <h3 class="consent-heading">@consent.Title</h3>
-                                <p>@Html.Raw(@consent.Text)</p>
+                                <p><ai-rich-text html="@consent.Text" /></p>
                             </div>
                             <button type="submit" name="consentName" value="@consent.Name" class="btn btn-outline">@HtmlLocalizer["Revoke"]</button>
                         </div>

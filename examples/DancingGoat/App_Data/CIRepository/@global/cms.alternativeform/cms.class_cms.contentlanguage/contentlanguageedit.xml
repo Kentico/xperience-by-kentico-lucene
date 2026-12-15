@@ -33,7 +33,7 @@
           <fielddescription>
             <![CDATA[{$base.contentlanguages.language.codename.tooltip$}]]>
           </fielddescription>
-          <fielddescriptionashtml>False</fielddescriptionashtml>
+          <fielddescriptionashtml>True</fielddescriptionashtml>
         </properties>
       </field>
       <field column="ContentLanguageCultureFormat" enabled="true" guid="349475df-32d9-4f37-a9dc-1fe661b71b12" visible="true" order="3">

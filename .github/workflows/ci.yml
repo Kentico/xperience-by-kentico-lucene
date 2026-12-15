@@ -13,6 +13,12 @@ on:
 permissions:
   contents: read
 
+env:
+  # Pinned; dependabot does not update them - bump by hand together with the images in
+  # tests/Kentico.Xperience.Lucene.Tests/Indexing/GenerationStorageStrategyStorageTests.cs (and S3Mock in examples/AppHost/AppHost.cs)
+  AZURITE_IMAGE: mcr.microsoft.com/azure-storage/azurite:3.37.0
+  S3MOCK_IMAGE: adobe/s3mock:5.2.3
+
 # A newer push to the same pull request or branch cancels the run in progress
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,9 +28,10 @@ jobs:
   build_and_test:
     name: Build and Test
     runs-on: ubuntu-latest
+    # Plain pwsh fails a step only on its last command's exit code; this fails it on any failing native command
     defaults:
       run:
-        shell: pwsh
+        shell: pwsh -NoProfile -NonInteractive -Command "$ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true; . '{0}'"
 
     env:
       ASPNETCORE_ENVIRONMENT: CI
@@ -51,14 +58,27 @@ jobs:
           cache: npm
           cache-dependency-path: "**/package-lock.json"
 
-      # The e2e job runs only with a license; static checks run here for every PR
-      - name: Check e2e tests
+      # The e2e job runs only with a license; static checks run here for every PR.
+      # One step per check, so each shows in the run; each runs even when an earlier check failed.
+      - name: Install e2e tests
+        id: e2e_install
         working-directory: tests/e2e
-        run: |
-          npm ci
-          npm run typecheck
-          npm run lint
-          npm run format:check
+        run: npm ci
+
+      - name: Typecheck e2e tests
+        if: ${{ !cancelled() && steps.e2e_install.outcome == 'success' }}
+        working-directory: tests/e2e
+        run: npm run typecheck
+
+      - name: Lint e2e tests
+        if: ${{ !cancelled() && steps.e2e_install.outcome == 'success' }}
+        working-directory: tests/e2e
+        run: npm run lint
+
+      - name: Check e2e tests formatting
+        if: ${{ !cancelled() && steps.e2e_install.outcome == 'success' }}
+        working-directory: tests/e2e
+        run: npm run format:check
 
       - name: Install dependencies
         run: dotnet restore Kentico.Xperience.Lucene.slnx --locked-mode
@@ -70,52 +90,60 @@ jobs:
       # Release build runs npm ci and npm run build for the admin client
       # template:admin:end
       - name: Build Solution
+        id: build
         run: dotnet build Kentico.Xperience.Lucene.slnx --configuration Release --no-restore
 
       # template:admin:start
-      - name: Check admin client
+      # One step per check, like the e2e checks; the build installed node_modules
+      - name: Typecheck admin client
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: src/Kentico.Xperience.Lucene.Admin/Client
-        run: |
-          npm run typecheck
-          npm run lint
-          npm run format:check
+        run: npm run typecheck
+
+      - name: Lint admin client
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: src/Kentico.Xperience.Lucene.Admin/Client
+        run: npm run lint
+
+      - name: Check admin client formatting
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: src/Kentico.Xperience.Lucene.Admin/Client
+        run: npm run format:check
       # template:admin:end
 
       - name: Test Solution
         run: dotnet test Kentico.Xperience.Lucene.slnx --configuration Release --no-build --no-restore
 
-  # Needs an Xperience license (XPERIENCE_LICENSE_KEY repository secret, and the same
-  # Dependabot secret for Dependabot PRs). Without it - e.g. PRs from forks - every
+  # Needs an Xperience license (XPERIENCE_LICENSE_KEY Actions secret, and the same
+  # Dependabot secret for Dependabot PRs; organization secrets in the Kentico
+  # organization, repository secrets otherwise). Without it - e.g. PRs from forks - every
   # step after checkout is skipped and the job passes.
   # Runs in parallel with build_and_test: building here is faster than waiting for its output.
+  # One leg per index storage: local file system, Azure Blob storage (Azurite) as SaaS deployments use,
+  # and Amazon S3 (Adobe S3Mock).
   e2e:
-    name: E2E Tests
+    name: E2E Tests (${{ matrix.storage }})
     runs-on: ubuntu-latest
+    # A normal run takes about 10 minutes; the container retries can take up to about 28 (Start-Containers.ps1).
+    # Anything stuck fails here instead of after GitHub's 6-hour default
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        storage: [local, azure, s3]
+    # Plain pwsh fails a step only on its last command's exit code; this fails it on any failing native command
     defaults:
       run:
-        shell: pwsh
+        shell: pwsh -NoProfile -NonInteractive -Command "$ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true; . '{0}'"
 
-    services:
-      sql:
-        image: mcr.microsoft.com/mssql/server:2022-latest
-        env:
-          ACCEPT_EULA: Y
-          MSSQL_SA_PASSWORD: Pass@12345
-        ports:
-          - 1433:1433
-        options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Pass@12345 -C -Q 'SELECT 1'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-      # Pinned; dependabot does not update service images - bump by hand
-      mailpit:
-        image: axllent/mailpit:v1.31.6
-        ports:
-          - 1025:1025
-          - 8025:8025
-
+    # SQL Server and Mailpit run from steps (.github/scripts/Start-Containers.ps1), not job services: service
+    # images are pulled before any step, with no timeout or retry, so a stalled registry download hung the job
     env:
+      # Azure SQL Database container (public preview; Xperience SaaS runs on Azure SQL Database).
+      # Only a :latest tag is published.
+      SQL_IMAGE: mcr.microsoft.com/mssql/azure-sql-db-server:latest
+      # Pinned; dependabot does not update these images - bump by hand
+      MAILPIT_IMAGE: axllent/mailpit:v1.31.6
       ASPNETCORE_ENVIRONMENT: CI
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
@@ -125,6 +153,9 @@ jobs:
       # The Xperience parser rejects --urls, so Kestrel's address comes from ASPNETCORE_URLS
       ASPNETCORE_URLS: http://localhost:14536
       E2E_WEB_SERVER_COMMAND: dotnet run --project ../../examples/DancingGoat --configuration Release --no-build --no-launch-profile
+      E2E_LUCENE_STORAGE: ${{ matrix.storage }}
+      # Azure and S3 legs: DancingGoat maps App_Data/LuceneSearch to the emulator (settings in appsettings.CI.json)
+      DancingGoatSearch__Storage: ${{ matrix.storage }}
 
     steps:
       - uses: actions/checkout@v7
@@ -132,6 +163,15 @@ jobs:
       - name: Skip without license
         if: env.HAS_LICENSE != 'true'
         run: Write-Host "::notice title=E2E skipped::XPERIENCE_LICENSE_KEY is not available to this run."
+
+      # In the background, so the image pulls overlap the build; "Wait for containers" collects the result
+      - name: Start containers
+        if: env.HAS_LICENSE == 'true'
+        shell: bash
+        run: |
+          nohup pwsh -NoProfile -NonInteractive -File .github/scripts/Start-Containers.ps1 -Start \
+            -SqlImage "$SQL_IMAGE" -MailpitImage "$MAILPIT_IMAGE" -StateDirectory "$RUNNER_TEMP/containers" \
+            > /dev/null 2>&1 &
 
       - name: Setup .NET
         if: env.HAS_LICENSE == 'true'
@@ -158,7 +198,13 @@ jobs:
           dotnet restore Kentico.Xperience.Lucene.slnx --locked-mode
           dotnet build Kentico.Xperience.Lucene.slnx --configuration Release --no-restore
 
-      # Restores examples/DancingGoat/App_Data/CIRepository with the Release build's Xperience CLI
+      - name: Wait for containers
+        if: env.HAS_LICENSE == 'true'
+        run: ./.github/scripts/Start-Containers.ps1 -Wait -StateDirectory (Join-Path $env:RUNNER_TEMP 'containers')
+
+      # Restores examples/DancingGoat/App_Data/CIRepository with the Release build's Xperience CLI and leaves
+      # Xperience Continuous Integration off: test runs must not write to the repository, and concurrent
+      # CI-tracked saves can deadlock
       - name: Create database
         if: env.HAS_LICENSE == 'true'
         env:
@@ -168,8 +214,26 @@ jobs:
           Set-Content $license $env:XPERIENCE_LICENSE_KEY -NoNewline
           ./scripts/Initialize-Database.ps1 `
             -LicenseFile $license `
-            -Configuration Release
+            -Configuration Release `
+            -NoContinuousIntegration
           Remove-Item $license
+
+      # Not a service container: services cannot pass Azurite's --skipApiVersionCheck, which newer Azure SDKs need.
+      - name: Start Azurite
+        if: env.HAS_LICENSE == 'true' && matrix.storage == 'azure'
+        run: docker run -d --name azurite -p 10000:10000 $env:AZURITE_IMAGE azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck --loose
+
+      # Bucket name matches CMSAmazonBucketName in appsettings.CI.json
+      - name: Start S3Mock
+        if: env.HAS_LICENSE == 'true' && matrix.storage == 's3'
+        run: |
+          docker run -d --name s3mock -p 9090:9090 -e COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=lucene $env:S3MOCK_IMAGE
+          # DancingGoat may rebuild the index on startup; wait until S3Mock serves requests
+          $deadline = (Get-Date).AddSeconds(60)
+          while ($true) {
+            try { Invoke-WebRequest http://127.0.0.1:9090/ -UseBasicParsing | Out-Null; break }
+            catch { if ((Get-Date) -gt $deadline) { throw 'S3Mock did not start within 60 seconds.' }; Start-Sleep -Seconds 1 }
+          }
 
       - name: Install Playwright
         if: env.HAS_LICENSE == 'true'
@@ -188,6 +252,19 @@ jobs:
         if: failure() && env.HAS_LICENSE == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.storage }}
           path: tests/e2e/playwright-report
           retention-days: 7
+
+  # The required check: passes only when every e2e leg passed (or skipped every step without a license).
+  e2e_result:
+    name: E2E Tests
+    needs: e2e
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check e2e legs
+        if: needs.e2e.result != 'success'
+        run: |
+          echo "E2E legs result: ${{ needs.e2e.result }}"
+          exit 1

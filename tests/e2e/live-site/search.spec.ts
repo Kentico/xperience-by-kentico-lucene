@@ -1,7 +1,57 @@
 import { expect, test } from "@playwright/test";
+import { searchRebuildHook } from "../shared/config";
 import { openCoffeeSearchWhenReady } from "../shared/search";
 
+const rebuildUrl = "/api/lucene/indexes/DancingGoatGlobal/rebuild";
+const rebuildHookHeader = "X-Lucene-Rebuild-Hook";
+const coffeeSearchUrl = "/search?query=coffee&pageSize=1";
+
 test.describe("DancingGoat Lucene search", () => {
+  test("rejects a rebuild request with the wrong hook", async ({ request }) => {
+    const response = await request.post(rebuildUrl, {
+      headers: { [rebuildHookHeader]: "not-the-rebuild-hook" },
+    });
+
+    expect(response.status()).toBe(401);
+  });
+
+  test("rebuild hook empties the index, then search results return", async ({
+    page,
+  }) => {
+    expect(
+      searchRebuildHook,
+      "Set DancingGoatSearch:RebuildHook in appsettings.Development.json or LUCENE_REBUILD_HOOK.",
+    ).not.toBe("");
+    await openCoffeeSearchWhenReady(page);
+
+    const response = await page.request.post(rebuildUrl, {
+      headers: { [rebuildHookHeader]: searchRebuildHook },
+    });
+    expect(response.status()).toBe(202);
+
+    // The rebuild removes the published index before it returns, and the indexing queue
+    // publishes the new generation later, so search goes results -> unavailable -> results.
+    await page.goto(coffeeSearchUrl);
+    await expect(page.locator(".search-unavailable")).toBeVisible();
+    await expect(page.locator(".search-result")).toHaveCount(0);
+
+    await expect
+      .poll(
+        async () => {
+          await page.goto(coffeeSearchUrl);
+          return page.locator(".search-result").count();
+        },
+        {
+          timeout: 20_000,
+          intervals: [1_000],
+          message:
+            "The rebuilt index did not return coffee results within 20 seconds.",
+        },
+      )
+      .toBeGreaterThan(0);
+    await expect(page.locator(".search-unavailable")).toHaveCount(0);
+  });
+
   test("waits for coffee search results and pages through them", async ({
     page,
   }) => {

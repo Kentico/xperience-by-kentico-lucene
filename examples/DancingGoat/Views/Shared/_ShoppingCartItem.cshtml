@@ -9,16 +9,7 @@
 }
 
 <div class="cart-line">
-    @if (!string.IsNullOrEmpty(cartItem.ImageUrl))
-    {
-        <a class="cart-thumb" href="@cartItem.DetailUrl" tabindex="-1" aria-hidden="true">
-            <img src="@Url.Content(cartItem.ImageUrl)" alt="" loading="lazy" />
-        </a>
-    }
-    else
-    {
-        <span class="cart-thumb"></span>
-    }
+    <partial name="_ShoppingCartThumbnail" model="(cartItem.ImageUrl, cartItem.DetailUrl)" />
     <form class="cart-line-body" data-cart-form asp-action="HandleUpdateRemove" asp-controller="DancingGoatShoppingCart" asp-all-route-data="@routeData" method="post">
         <input type="hidden" name="contentItemId" value="@cartItem.ContentItemId" />
         <input type="hidden" name="variantId" value="@cartItem.VariantId" />

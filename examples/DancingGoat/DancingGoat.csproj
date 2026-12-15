@@ -8,7 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\*.resx" />
-    <None Remove="App_Data\CMSModules\WebFarm\webfarm.sync" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="assets\**">
@@ -26,8 +25,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="kentico.xperience.admin" Condition="'$(SeparatedAdmin)' == 'false'" />
+    <PackageReference Include="Kentico.Xperience.AmazonStorage" />
     <PackageReference Include="kentico.xperience.azurestorage" />
-    <PackageReference Include="kentico.xperience.imageprocessing" />
     <PackageReference Include="kentico.xperience.managementapi" Condition="'$(SeparatedAdmin)' == 'false'" />
     <PackageReference Include="kentico.xperience.mjml" />
     <PackageReference Include="kentico.xperience.webapp" />

@@ -31,6 +31,9 @@ internal class CmsIODirectory : BaseDirectory
         new(BuildCodecNameLookup);
 
 
+    private readonly bool createIfMissing;
+
+
     /// <summary>
     /// Opens a directory at the specified path for input/output operations using the default lock factory.
     /// </summary>
@@ -50,17 +53,33 @@ internal class CmsIODirectory : BaseDirectory
 
 
     /// <summary>
+    /// Opens a directory for reading without ever creating it. Readers must not create folders: a reader
+    /// resolving a generation path just before that generation is published (renamed) or moved to the trash
+    /// would otherwise recreate a stray folder at the old path, which later lookups mistake for index data.
+    /// </summary>
+    /// <param name="path">The path to the directory.</param>
+    internal static CmsIODirectory OpenForReading(string path) => new(path, NoOpLockFactory.Instance, createIfMissing: false);
+
+
+    /// <summary>
     /// Creates a new CmsIODirectory at the specified path with a custom lock factory.
     /// </summary>
     /// <param name="path">The path to the directory.</param>
     /// <param name="lockFactory">The lock factory to use for index locking.</param>
     public CmsIODirectory(string path, LockFactory lockFactory)
+        : this(path, lockFactory, createIfMissing: true)
+    {
+    }
+
+
+    private CmsIODirectory(string path, LockFactory lockFactory, bool createIfMissing)
         : base()
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(lockFactory);
 
         DirectoryPath = ResolvePath(path);
+        this.createIfMissing = createIfMissing;
 
         EnsureDirectoryExists();
 
@@ -252,11 +271,11 @@ internal class CmsIODirectory : BaseDirectory
 
 
     /// <summary>
-    /// Ensures the directory exists, creating it if necessary.
+    /// Ensures the directory exists, creating it if necessary (unless opened for reading only).
     /// </summary>
     private void EnsureDirectoryExists()
     {
-        if (!CmsDirectory.Exists(DirectoryPath))
+        if (createIfMissing && !CmsDirectory.Exists(DirectoryPath))
         {
             CmsDirectory.CreateDirectory(DirectoryPath);
         }

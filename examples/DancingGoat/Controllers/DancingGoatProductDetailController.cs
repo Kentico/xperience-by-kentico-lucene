@@ -30,6 +30,7 @@ namespace DancingGoat.Controllers
         private readonly CalculationService calculationService;
         private readonly FreeShippingEligibilityService freeShippingEligibilityService;
         private readonly CartItemDiscountEligibilityService cartItemDiscountEligibilityService;
+        private readonly FreeGiftEligibilityService freeGiftEligibilityService;
 
 
         public DancingGoatProductDetailController(
@@ -40,7 +41,8 @@ namespace DancingGoat.Controllers
             IPreferredLanguageRetriever currentLanguageRetriever,
             CalculationService calculationService,
             FreeShippingEligibilityService freeShippingEligibilityService,
-            CartItemDiscountEligibilityService cartItemDiscountEligibilityService)
+            CartItemDiscountEligibilityService cartItemDiscountEligibilityService,
+            FreeGiftEligibilityService freeGiftEligibilityService)
         {
             this.contentRetriever = contentRetriever;
             this.productParametersExtractor = productParametersExtractor;
@@ -50,6 +52,7 @@ namespace DancingGoat.Controllers
             this.calculationService = calculationService;
             this.freeShippingEligibilityService = freeShippingEligibilityService;
             this.cartItemDiscountEligibilityService = cartItemDiscountEligibilityService;
+            this.freeGiftEligibilityService = freeGiftEligibilityService;
         }
 
 
@@ -94,9 +97,11 @@ namespace DancingGoat.Controllers
 
             var cartItemDiscounts = await cartItemDiscountEligibilityService.GetCartItemDiscounts(calculationResultItem, cancellationToken);
 
+            var freeGiftPromotions = await freeGiftEligibilityService.GetFreeGiftPromotions(calculationResultItem, cancellationToken);
+
             ViewBag.Title = productItem.ProductFieldName;
 
-            return View(new ProductViewModel(productItem.ProductFieldName, productItem.ProductFieldDescription, productItem.ProductFieldImage.FirstOrDefault()?.ImageFile.Url, calculationResultItem.LineSubtotalAfterLineDiscount, productItem.ProductFieldPrice, appliedCandidate, tag, contentItemId, parameters, variantValues, (productItem as IProductSKU)?.ProductSKUCode, variantSkuCodes, isMerchandise, freeShippingPromotions, cartItemDiscounts)
+            return View(new ProductViewModel(productItem.ProductFieldName, productItem.ProductFieldDescription, productItem.ProductFieldImage.FirstOrDefault()?.ImageFile.Url, calculationResultItem.LineSubtotalAfterLineDiscount, productItem.ProductFieldPrice, appliedCandidate, tag, contentItemId, parameters, variantValues, (productItem as IProductSKU)?.ProductSKUCode, variantSkuCodes, isMerchandise, freeShippingPromotions, cartItemDiscounts, freeGiftPromotions)
             {
                 WebPage = productPage
             });

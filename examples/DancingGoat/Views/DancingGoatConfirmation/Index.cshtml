@@ -7,7 +7,7 @@
     <div class="wrap">
         <h1 class="display">@HeadingFormatter.Format(Model.Header)</h1>
         <div class="prose page-content">
-            @Html.Raw(Model.Content)
+            <ai-rich-text html="@Model.Content" />
         </div>
     </div>
 </div>

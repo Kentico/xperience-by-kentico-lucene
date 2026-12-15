@@ -24,7 +24,6 @@
     <GUID>7675c4a8-a792-4d4c-b83e-38ed24b64eab</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_EmailAttachment</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

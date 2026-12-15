@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace DancingGoat.Search;
 
 public static class DancingGoatSearchStartupExtensions
@@ -9,7 +12,7 @@ public static class DancingGoatSearchStartupExtensions
             builder.RegisterStrategy<DancingGoatSearchIndexingStrategy>(DancingGoatSearchIndexingStrategy.STRATEGY_NAME);
         }, configuration);
 
-        services.AddSingleton<DancingGoatSearchService>();
+        services.AddScoped<DancingGoatSearchService>();
 
         return services;
     }

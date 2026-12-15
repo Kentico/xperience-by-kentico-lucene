@@ -217,6 +217,7 @@ export const IndexWizardTemplate = (
   const [channels, setChannels] = React.useState<WizardChannel[]>([]);
   const [reusable, setReusable] = React.useState<string[]>([]);
   const [languages, setLanguages] = React.useState<string[]>([]);
+  const [useLanguageFallbacks, setUseLanguageFallbacks] = React.useState(true);
   const [analyzer, setAnalyzer] = React.useState(
     props.analyzers.find((a) => a.toLowerCase().includes("standard")) ??
       props.analyzers.at(0) ??
@@ -359,6 +360,7 @@ export const IndexWizardTemplate = (
         channels,
         reusableContentTypes: reusable,
         languages,
+        useLanguageFallbacks,
         analyzerName: analyzer,
         strategyName: strategy,
       });
@@ -468,6 +470,20 @@ export const IndexWizardTemplate = (
                     disabled={disabled}
                     onChange={setLanguages}
                   />
+                  <Stack spacing={Spacing.XS}>
+                    <Checkbox
+                      label="Use language fallbacks"
+                      checked={useLanguageFallbacks}
+                      disabled={disabled}
+                      onChange={(_, checked) => {
+                        setUseLanguageFallbacks(checked);
+                      }}
+                    />
+                    <span style={mutedTextStyle}>
+                      Include content from fallback languages when a selected
+                      language variant is unavailable.
+                    </span>
+                  </Stack>
                   <Select
                     label="Analyzer"
                     aria-label="Analyzer"
@@ -585,6 +601,9 @@ export const IndexWizardTemplate = (
                     </ReviewRow>
                     <ReviewRow label="Languages">
                       {labelsOf(props.languages, languages)}
+                    </ReviewRow>
+                    <ReviewRow label="Language fallbacks">
+                      {useLanguageFallbacks ? "Used" : "Not used"}
                     </ReviewRow>
                     <ReviewRow label="Analyzer">{analyzer}</ReviewRow>
                     <ReviewRow label="Strategy">{strategy}</ReviewRow>

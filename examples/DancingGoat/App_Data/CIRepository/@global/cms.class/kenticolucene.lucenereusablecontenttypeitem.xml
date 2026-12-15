@@ -1,5 +1,15 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <cms.class>
+  <ClassCodeGenerationSettings>
+    <Data>
+      <DisplayNameColumn>LuceneReusableContentTypeItemContentTypeName</DisplayNameColumn>
+      <GUIDColumn>LuceneReusableContentTypeItemGuid</GUIDColumn>
+      <NameSpace>Kentico.Xperience.Lucene.Core</NameSpace>
+      <ObjectType>kenticolucene.lucenereusablecontenttypeitem</ObjectType>
+      <UseIdHashtable>False</UseIdHashtable>
+      <UseNameHashtable>False</UseNameHashtable>
+    </Data>
+  </ClassCodeGenerationSettings>
   <ClassDisplayName>Lucene Reusable Content Type Item</ClassDisplayName>
   <ClassFormDefinition>
     <form>

@@ -56,6 +56,8 @@ Lucene indexes are stored using the [CMS.IO](https://docs.kentico.com/x/4YfWCQ) 
 | >= 28.0.0           | >= 3.x.x                      |
 | >= 26.2.0, < 27.0.0 | >= 2.x, < 3.x.x               |
 
+Library version 16.0.0 supports [Xperience by Kentico v32.0.0](https://docs.kentico.com/changelog#refresh-december-10-2026). It is tested with Xperience 32.0.1.
+
 ## Dependencies
 
 - [ASP.NET Core 10.0](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) or newer

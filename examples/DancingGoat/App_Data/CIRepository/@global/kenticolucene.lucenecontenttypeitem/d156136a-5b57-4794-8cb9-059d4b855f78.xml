@@ -7,7 +7,7 @@
     <ObjectType>kenticolucene.luceneincludedpathitem</ObjectType>
   </LuceneContentTypeItemIncludedPathItemId>
   <LuceneContentTypeItemIndexItemId>
-    <CodeName>Pages</CodeName>
+    <CodeName>SpanishPages</CodeName>
     <GUID>c8fff1f1-31a6-48ad-a972-2421a011887a</GUID>
     <ObjectType>kenticolucene.luceneindexitem</ObjectType>
   </LuceneContentTypeItemIndexItemId>

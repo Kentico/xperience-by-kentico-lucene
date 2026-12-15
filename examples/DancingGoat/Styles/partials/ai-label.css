@@ -1,0 +1,87 @@
+/*
+ * AI label — the AI generated / AI modified pill (SVG artwork in wwwroot/Content/Images/AiLabels), on its own on an
+ * image or on an image placed in rich text. Shared by every bundle; the text scope the label toggles is in
+ * ai-disclosure.css. Colours come from the theme tokens; on the dark band the soft inks are rgba() literals, as elsewhere.
+ */
+
+/* ---------- AI label ---------- */
+.ai-scope {
+    --ai-label-pill: var(--color-ink);
+    --ai-label-pill-hover: var(--color-band);
+    --ai-label-pill-pressed: var(--color-ink-soft);
+    --ai-label-glyph: var(--color-ink-inverse);
+    --ai-scope-underline: var(--color-field-border);
+    --ai-scope-caption: var(--color-ink-soft);
+}
+
+.ai-scope-on-dark {
+    --ai-label-pill: var(--color-ink-inverse);
+    --ai-label-pill-hover: rgba(242, 234, 224, 0.9);
+    --ai-label-pill-pressed: rgba(242, 234, 224, 0.72);
+    --ai-label-glyph: var(--color-band);
+    --ai-scope-underline: rgba(242, 234, 224, 0.3);
+    --ai-scope-caption: rgba(242, 234, 224, 0.72);
+}
+
+.ai-label {
+    --ai-label-fill: var(--ai-label-pill);
+    display: inline-flex;
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    cursor: pointer;
+}
+
+/* hover only recolours the pill, so the small target never moves; the focus ring comes from base.css */
+.ai-label:hover { --ai-label-fill: var(--ai-label-pill-hover); }
+
+.ai-label[aria-pressed="true"] { --ai-label-fill: var(--ai-label-pill-pressed); }
+
+.ai-label svg { display: block; }
+
+/* ---------- images ---------- */
+/* the pill alone sits in the bottom-left corner of the picture, the way card chips do, in the inverted colours of the
+   dark band so it reads as a stamp on photography; the picture's label never lines up with the labels of the text
+   below it. It is a plain mark, not a toggle — its place on the picture already shows what it covers. */
+.ai-scope-image {
+    --ai-label-pill: var(--color-ink-inverse);
+    --ai-label-glyph: var(--color-band);
+    position: relative;
+}
+
+.ai-scope-image > .ai-scope-head { display: flex; position: absolute; bottom: 16px; left: 16px; z-index: 2; padding: 0; }
+
+.ai-scope-image .ai-label { cursor: default; }
+
+.ai-scope-image .ai-label:hover { --ai-label-fill: var(--ai-label-pill); }
+
+/* ---------- images in rich text ---------- */
+/* an image placed in rich text keeps its inline place */
+.ai-scope-rich-text { display: inline-block; position: relative; max-width: 100%; line-height: 0; }
+
+.ai-scope-rich-text > img { display: block; margin: 0; max-width: 100%; }
+
+/* inside the rich text widget the editor stylesheet aligns the image itself with stronger selectors, so the wrapper
+   takes the alignment over from the image */
+.fr-view .ai-scope-rich-text > img.fr-dib,
+.fr-view .ai-scope-rich-text > img.fr-dii,
+.fr-view .ai-scope-rich-text > img.fr-dib.fr-fil,
+.fr-view .ai-scope-rich-text > img.fr-dib.fr-fir,
+.fr-view .ai-scope-rich-text > img.fr-dii.fr-fil,
+.fr-view .ai-scope-rich-text > img.fr-dii.fr-fir { display: block; float: none; margin: 0; max-width: 100%; }
+
+/* the alignment from the editor applies where the editor stylesheet does; elsewhere every rich text image is a plain
+   block, marked or not */
+.fr-view .ai-scope-rich-text.ai-scope-block { display: table; margin: 5px auto; }
+
+/* a block image ("break text") keeps the side the editor aligned it to, with the text below it */
+.fr-view .ai-scope-rich-text.ai-scope-block-left { margin-left: 0; }
+
+.fr-view .ai-scope-rich-text.ai-scope-block-right { margin-right: 0; }
+
+/* only an inline image ("inline text") floats, with the text wrapping around it */
+.fr-view .ai-scope-rich-text.ai-scope-left { float: left; margin: 5px 5px 5px 0; }
+
+.fr-view .ai-scope-rich-text.ai-scope-right { float: right; margin: 5px 0 5px 5px; }

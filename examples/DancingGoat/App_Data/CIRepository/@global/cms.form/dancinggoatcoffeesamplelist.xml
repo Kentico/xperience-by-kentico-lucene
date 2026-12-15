@@ -60,4 +60,9 @@
   <FormLogActivity>True</FormLogActivity>
   <FormName>DancingGoatCoffeeSampleList</FormName>
   <FormSubmitButtonText>Taste the coffee</FormSubmitButtonText>
+  <FormWorkspaceID>
+    <CodeName>KenticoDefault</CodeName>
+    <GUID>4b7abcdb-566f-4926-a976-1c8c9600ae60</GUID>
+    <ObjectType>cms.workspace</ObjectType>
+  </FormWorkspaceID>
 </cms.form>

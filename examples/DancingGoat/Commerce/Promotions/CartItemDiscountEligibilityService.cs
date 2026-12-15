@@ -8,6 +8,8 @@ using CMS.Commerce;
 
 using DancingGoat.Models;
 
+using Kentico.Xperience.Admin.DigitalCommerce;
+
 using Microsoft.Extensions.Localization;
 
 namespace DancingGoat.Commerce;
@@ -29,6 +31,7 @@ public sealed class CartItemDiscountEligibilityService
     private readonly PromotionRepository promotionRepository;
     private readonly IPromotionCustomerEligibilityValidator promotionCustomerEligibilityValidator;
     private readonly BuyerIdentifierRetriever buyerIdentifierRetriever;
+    private readonly IPriceFormatter priceFormatter;
     private readonly IStringLocalizer<SharedResources> localizer;
 
 
@@ -39,11 +42,13 @@ public sealed class CartItemDiscountEligibilityService
         PromotionRepository promotionRepository,
         IPromotionCustomerEligibilityValidator promotionCustomerEligibilityValidator,
         BuyerIdentifierRetriever buyerIdentifierRetriever,
+        IPriceFormatter priceFormatter,
         IStringLocalizer<SharedResources> localizer)
     {
         this.promotionRepository = promotionRepository;
         this.promotionCustomerEligibilityValidator = promotionCustomerEligibilityValidator;
         this.buyerIdentifierRetriever = buyerIdentifierRetriever;
+        this.priceFormatter = priceFormatter;
         this.localizer = localizer;
     }
 
@@ -134,14 +139,70 @@ public sealed class CartItemDiscountEligibilityService
     }
 
 
+    /// <summary>
+    /// Builds the sentence telling the customer what to buy, how often the promotion applies, and what discount the cheapest unit gets.
+    /// </summary>
+    /// <param name="properties">Properties of the promotion.</param>
     private string GetPromotionMessage(DancingGoatCartItemPromotionRuleProperties properties)
     {
-        if (properties.DiscountPercentage == 100)
+        bool isFreeItem = properties.DiscountValueType == DiscountValueType.Percentage && properties.DiscountValue == 100;
+        bool repeats = properties.Frequency == CartItemPromotionFrequency.Repeat;
+
+        if (properties.MinimumRequirementType == CartItemMinimumRequirementType.Quantity)
         {
-            return string.Format(localizer["Buy {0} or more qualifying products and get the cheapest one free."], properties.MinimumQuantity);
+            int requiredQuantity = (int)Math.Ceiling(properties.MinimumRequirementValue);
+
+            if (isFreeItem)
+            {
+                return repeats
+                    ? string.Format(localizer["For every {0} qualifying products you buy, get the cheapest one free."], requiredQuantity)
+                    : string.Format(localizer["Buy {0} or more qualifying products and get the cheapest one free."], requiredQuantity);
+            }
+
+            return repeats
+                ? string.Format(localizer["For every {0} qualifying products you buy, get {1} off the cheapest one."], requiredQuantity, GetDiscountValueLabel(properties))
+                : string.Format(localizer["Buy {0} or more qualifying products and get {1} off the cheapest one."], requiredQuantity, GetDiscountValueLabel(properties));
         }
 
-        return string.Format(localizer["Buy {0} or more qualifying products and get the cheapest one {1}% off."], properties.MinimumQuantity, properties.DiscountPercentage.ToString("0.##"));
+        string formattedAmount = priceFormatter.Format(properties.MinimumRequirementValue, new PriceFormatContext());
+
+        if (properties.MinimumRequirementType == CartItemMinimumRequirementType.ItemPrice)
+        {
+            if (isFreeItem)
+            {
+                return repeats
+                    ? string.Format(localizer["For every qualifying product priced {0} or more, get a cheaper one free."], formattedAmount)
+                    : string.Format(localizer["Buy a qualifying product priced {0} or more and get a cheaper one free."], formattedAmount);
+            }
+
+            return repeats
+                ? string.Format(localizer["For every qualifying product priced {0} or more, get {1} off a cheaper one."], formattedAmount, GetDiscountValueLabel(properties))
+                : string.Format(localizer["Buy a qualifying product priced {0} or more and get {1} off a cheaper one."], formattedAmount, GetDiscountValueLabel(properties));
+        }
+
+        if (isFreeItem)
+        {
+            return repeats
+                ? string.Format(localizer["For every {0} you spend on at least two qualifying products, get one of the cheapest free."], formattedAmount)
+                : string.Format(localizer["Spend {0} or more on at least two qualifying products and get the cheapest one free."], formattedAmount);
+        }
+
+        return repeats
+            ? string.Format(localizer["For every {0} you spend on at least two qualifying products, get {1} off the cheapest one."], formattedAmount, GetDiscountValueLabel(properties))
+            : string.Format(localizer["Spend {0} or more on at least two qualifying products and get {1} off the cheapest one."], formattedAmount, GetDiscountValueLabel(properties));
+    }
+
+
+    /// <summary>
+    /// Gets the discount value label of the promotion.
+    /// </summary>
+    /// <param name="properties">Properties of the promotion.</param>
+    private static string GetDiscountValueLabel(DancingGoatCartItemPromotionRuleProperties properties)
+    {
+        var discountRule = new DancingGoatCartItemPromotionRule();
+        discountRule.Properties.DiscountValue = properties.DiscountValue;
+        discountRule.Properties.DiscountValueType = properties.DiscountValueType;
+        return discountRule.GetDiscountValueLabel();
     }
 
 

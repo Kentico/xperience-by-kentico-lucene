@@ -7,7 +7,7 @@ export class LuceneIndexesPage {
   constructor(private readonly page: Page) {}
 
   private get indexRow(): Locator {
-    // Match the exact code name cell; other indexes may use the DancingGoatGlobalSearch strategy.
+    // Match the name cell exactly: other indexes can use the DancingGoatGlobalSearch strategy
     return this.page.getByRole("row").filter({
       has: this.page.getByRole("cell", { name: luceneIndexName, exact: true }),
     });
@@ -266,9 +266,5 @@ export class LuceneIndexesPage {
       await this.removeContentType(selector, typeLabel);
       await this.saveIndexConfiguration();
     }
-  }
-  async rebuildIndex(): Promise<void> {
-    await this.indexRow.getByTestId("button-Rebuild").click();
-    await expect(this.page.getByText(/Rebuild requested\./)).toBeVisible();
   }
 }

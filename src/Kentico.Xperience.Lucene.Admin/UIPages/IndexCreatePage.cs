@@ -57,6 +57,7 @@ public sealed class CreateIndexArguments
     public List<WizardChannel> Channels { get; set; } = [];
     public List<string> ReusableContentTypes { get; set; } = [];
     public List<string> Languages { get; set; } = [];
+    public bool UseLanguageFallbacks { get; set; } = true;
     public string AnalyzerName { get; set; } = "";
     public string StrategyName { get; set; } = "";
 }
@@ -213,6 +214,7 @@ public partial class IndexCreatePage : Page<IndexWizardClientProperties>
             IndexName = arguments.IndexName.Trim(),
             DisplayName = arguments.DisplayName.Trim(),
             LanguageNames = arguments.Languages,
+            UseLanguageFallbacks = arguments.UseLanguageFallbacks,
             AnalyzerName = arguments.AnalyzerName,
             StrategyName = arguments.StrategyName,
             ReusableContentTypeNames = arguments.ReusableContentTypes,

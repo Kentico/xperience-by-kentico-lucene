@@ -13,6 +13,12 @@
     Writes <path>.base, <path>.target, and <path>.merged under -Out, and lists each file's status.
     Changes nothing in the repository unless -Apply is given.
 
+    When the setup-repo skill changed between -Base and -Target, setup-repo may now edit a file
+    differently even though its template source is the same (for example, ruleset bypass modes).
+    The script then runs each release's own Rename-Template.ps1 on that release's files, with fixed
+    ports and secrets, and uses those results as .base and .target. Files whose result differs are
+    listed too (Source "setup"), even when the template did not change them. Needs pwsh.
+
     Status values:
       new             in the target only; .merged is the rendered target
       merged          applies cleanly; .merged holds the result
@@ -111,6 +117,7 @@ $tokens = @(
     , @('name: "Repo Template"', "name: `"$appName`"")
     , @('const applicationName = "Repo Template";', "const applicationName = `"$appName`";")
     , @('Repo Template', $setup.displayName)
+    , @('KenticoRepoTemplate', "$(switch ($setup.family) { 'Kentico' { 'Kentico' } 'Labs' { 'KenticoLabs' } 'Community' { 'XperienceCommunity' } })$name")
     , @('RepoTemplate', $name)
     , @('repotemplate', $kebab)
 )
@@ -119,6 +126,12 @@ $removedTags = @('upstream')
 if ($setup.noAdmin) { $removedTags += 'admin' }
 if (-not $usesAzure) { $removedTags += 'azure' }
 if ($setup.example) { $removedTags += 'package' }
+# Family blocks: "kentico" (Kentico and Labs), "fullsupport" (Kentico), "labs", "community"
+$removedTags += switch ($setup.family) {
+    'Kentico' { 'labs', 'community' }
+    'Labs' { 'fullsupport', 'community' }
+    'Community' { 'kentico', 'fullsupport', 'labs' }
+}
 
 function Get-Applicability([string]$path) {
     if ($path -match '^(\.github/workflows/template-smoke\.yml|\.claude/skills/setup-repo/|\.config/template\.json$)') { return 'template-only' }
@@ -126,6 +139,8 @@ function Get-Applicability([string]$path) {
     if (-not $usesAzure -and $path -match '^(\.azuredevops/|Directory\.Build\.targets$)') { return 'not-applicable' }
     if (($setup.family -ne 'Community' -or $setup.example) -and $path -eq '.github/workflows/publish.yml') { return 'not-applicable' }
     if ($setup.example -and $path -match '^src/[^/]+\.Libs\.slnx$') { return 'not-applicable' }
+    # Merge queues need an organization-owned repository; setup-repo deletes this ruleset for Community
+    if ($setup.family -eq 'Community' -and $path -eq '.github/rulesets/merge-queue.json') { return 'not-applicable' }
     $null
 }
 
@@ -214,20 +229,122 @@ function Format-Rendered([string]$path, [byte[]]$bytes) {
 # Extracts the template's files at a revision into a folder
 function Export-Revision([string]$rev, [string[]]$files, [string]$dest) {
     New-Item -ItemType Directory -Force $dest | Out-Null
-    if (-not $files) { return }
-    $zip = Join-Path $Out "$([guid]::NewGuid()).zip"
-    git -C $Template archive --format=zip --output $zip $rev -- @files
-    if ($LASTEXITCODE -ne 0) { throw "git archive failed for $rev" }
-    Expand-Archive $zip -DestinationPath $dest -Force
-    Remove-Item $zip
+    # Batches keep each command line under the Windows limit (32,767 characters): the DancingGoat
+    # CI repository alone can change thousands of files between releases
+    $batch = [Collections.Generic.List[string]]::new()
+    $length = 0
+    foreach ($file in @($files) + $null) {
+        if ($batch.Count -and ($null -eq $file -or $length + $file.Length -gt 20000)) {
+            $zip = Join-Path $Out "$([guid]::NewGuid()).zip"
+            # Out-Null redirects output: some hosts without a console fail a native command whose output
+            # is not redirected ("StandardOutputEncoding is only supported when standard output is redirected")
+            git -C $Template archive --format=zip --output $zip $rev -- @batch | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "git archive failed for $rev" }
+            Expand-Archive $zip -DestinationPath $dest -Force
+            Remove-Item $zip
+            $batch.Clear()
+            $length = 0
+        }
+        if ($null -ne $file) { $batch.Add($file); $length += $file.Length + 3 }
+    }
+}
+
+# Runs a release's own Rename-Template.ps1 on that release's files, as setup-repo would for this
+# repository. Random ports and secrets are fixed, and dotnet format is skipped, so two releases'
+# results differ only where their setup logic or files differ. Returns $false without the script.
+function Invoke-SetupRender([string]$rev, [string]$dest) {
+    $script = '.claude/skills/setup-repo/scripts/Rename-Template.ps1'
+    git -C $Template cat-file -e "${rev}:$script" 2>$null
+    if ($LASTEXITCODE -ne 0) { return $false }
+
+    # The CI repository is thousands of files; setup edits only its channel domains
+    $files = git -C $Template ls-tree -r --name-only $rev |
+        Where-Object { $_ -notmatch '/App_Data/CIRepository/' -or $_ -match '/(cms\.websitechannel|emaillibrary\.emailchannel)/' }
+    Export-Revision $rev $files $dest
+    git -C $dest init -q | Out-Null
+
+    $scriptPath = Join-Path $dest $script
+    $text = [IO.File]::ReadAllText($scriptPath).Replace('[guid]::NewGuid()', '[guid]::Empty')
+    [IO.File]::WriteAllText($scriptPath, $text)
+
+    $supported = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$null).ParamBlock.Parameters.Name.VariablePath.UserPath
+    $params = [ordered]@{
+        Family = $setup.family; Name = $setup.name; DisplayName = $setup.displayName
+        RepoSlug = $setup.repoSlug; GitHubOrg = $setup.gitHubOrg
+    }
+    if ($setup.example) { $params.Example = $true }
+    if ($setup.noAdmin) { $params.NoAdmin = $true }
+    if ($setup.family -eq 'Community' -and $setup.author) { $params.Author = $setup.author }
+    foreach ($key in @($params.Keys)) { if ($supported -notcontains $key) { $params.Remove($key) } }
+
+    # A child process: the script changes location and may exit
+    $runner = Join-Path $Out "setup-$([guid]::NewGuid()).ps1"
+    @"
+`$ErrorActionPreference = 'Stop'
+function Get-Random { 4242 }
+function dotnet { `$global:LASTEXITCODE = 0 }
+`$params = '$(($params | ConvertTo-Json -Compress).Replace("'", "''"))' | ConvertFrom-Json -AsHashtable
+Set-Location -LiteralPath '$($dest.Replace("'", "''"))'
+try { & '$($scriptPath.Replace("'", "''"))' @params *> `$null }
+catch { [Console]::Error.WriteLine(`$_); exit 2 }
+exit 0
+"@ | Set-Content -LiteralPath $runner
+    pwsh -NoProfile -NonInteractive -File $runner | Out-Null
+    $failed = $LASTEXITCODE -ne 0
+    Remove-Item -LiteralPath $runner
+    if ($failed) { throw "setup-repo's Rename-Template.ps1 failed at $rev" }
+
+    # ConvertTo-Json writes CRLF on Windows; the repository stores LF (.gitattributes eol=lf)
+    Get-ChildItem -LiteralPath $dest -Recurse -File | Where-Object FullName -NotMatch '[\\/]\.git[\\/]' | ForEach-Object {
+        if ($textExtensions -notcontains $_.Extension -and $textNames -notcontains $_.Name) { return }
+        $bytes = [IO.File]::ReadAllBytes($_.FullName)
+        if ($bytes -contains 0 -or $bytes -notcontains 13) { return }
+        $text = [Text.Encoding]::Latin1.GetString($bytes)
+        [IO.File]::WriteAllBytes($_.FullName, [Text.Encoding]::Latin1.GetBytes($text.Replace("`r`n", "`n")))
+    }
+
+    # Sections setup-repo deletes by hand (its step 7)
+    foreach ($doc in 'README.md', 'AGENTS.md') {
+        $file = Join-Path $dest $doc
+        if (Test-Path -LiteralPath $file) { [IO.File]::WriteAllBytes($file, (Format-Rendered $doc ([IO.File]::ReadAllBytes($file)))) }
+    }
+    $true
 }
 
 $changedPaths = git -C $Template diff --name-status --no-renames $Base $Target
 if ($LASTEXITCODE -ne 0) { throw 'Cannot compare the supplied template revisions.' }
 $changes = $changedPaths | ForEach-Object {
     $parts = $_ -split "`t"
-    [pscustomobject]@{ Change = $parts[0]; TemplatePath = $parts[1]; LocalPath = Get-LocalPath $parts[1] }
+    [pscustomobject]@{ Change = $parts[0]; TemplatePath = $parts[1]; LocalPath = Get-LocalPath $parts[1]; Source = 'template' }
 }
+
+# Setup logic changed: render both releases with their own setup-repo, and add the files whose
+# result differs though the template did not change them
+$setupBaseDir = Join-Path $Out '_setup_base'
+$setupTargetDir = Join-Path $Out '_setup_target'
+$useSetup = $false
+git -C $Template diff --quiet $Base $Target -- .claude/skills/setup-repo
+if ($LASTEXITCODE -eq 1) {
+    Write-Host 'setup-repo changed: rendering both releases with their own setup script...'
+    $useSetup = (Invoke-SetupRender $Base $setupBaseDir) -and (Invoke-SetupRender $Target $setupTargetDir)
+    if (-not $useSetup) { Write-Warning 'A release has no setup-repo script; setup changes are not compared.' }
+}
+if ($useSetup) {
+    $changed = @($changes | ForEach-Object TemplatePath)
+    $changes = @($changes) + @(git -C $Template ls-tree -r --name-only $Target | Where-Object {
+            $_ -notin $changed -and (Get-Applicability $_) -ne 'template-only'
+        } | ForEach-Object {
+            $localPath = Get-LocalPath $_
+            $b = Join-Path $setupBaseDir $localPath
+            $t = Join-Path $setupTargetDir $localPath
+            $hasB = Test-Path -LiteralPath $b -PathType Leaf
+            $hasT = Test-Path -LiteralPath $t -PathType Leaf
+            if ($hasB -ne $hasT -or ($hasB -and (Get-FileHash -LiteralPath $b).Hash -ne (Get-FileHash -LiteralPath $t).Hash)) {
+                [pscustomobject]@{ Change = 'M'; TemplatePath = $_; LocalPath = $localPath; Source = 'setup' }
+            }
+        })
+}
+
 if ($Paths) {
     $wanted = $Paths | ForEach-Object { $_.Replace('\', '/') -replace '^\./', '' }
     $changes = $changes | Where-Object { $wanted -contains $_.TemplatePath -or $wanted -contains $_.LocalPath }
@@ -248,8 +365,24 @@ $results = foreach ($item in $changes) {
     $targetFile = Join-Path $targetDir $item.TemplatePath
     $hasBase = Test-Path -LiteralPath $baseFile -PathType Leaf
     $hasTarget = Test-Path -LiteralPath $targetFile -PathType Leaf
-    if ($hasBase) { [IO.File]::WriteAllBytes("$outFile.base", (Format-Rendered $item.TemplatePath ([IO.File]::ReadAllBytes($baseFile)))) }
-    if ($hasTarget) { [IO.File]::WriteAllBytes("$outFile.target", (Format-Rendered $item.TemplatePath ([IO.File]::ReadAllBytes($targetFile)))) }
+    $setupBase = Join-Path $setupBaseDir $item.LocalPath
+    $setupTarget = Join-Path $setupTargetDir $item.LocalPath
+    $hasSetupBase = $useSetup -and (Test-Path -LiteralPath $setupBase -PathType Leaf)
+    $hasSetupTarget = $useSetup -and (Test-Path -LiteralPath $setupTarget -PathType Leaf)
+    if ($item.Source -eq 'setup') {
+        # Only setup's result changed: its presence on each side is setup's
+        $hasBase = $hasSetupBase
+        $hasTarget = $hasSetupTarget
+    }
+    # Setup's result where it has the file; the token rendering otherwise
+    if ($hasBase) {
+        if ($hasSetupBase) { Copy-Item -LiteralPath $setupBase "$outFile.base" -Force }
+        else { [IO.File]::WriteAllBytes("$outFile.base", (Format-Rendered $item.TemplatePath ([IO.File]::ReadAllBytes($baseFile)))) }
+    }
+    if ($hasTarget) {
+        if ($hasSetupTarget) { Copy-Item -LiteralPath $setupTarget "$outFile.target" -Force }
+        else { [IO.File]::WriteAllBytes("$outFile.target", (Format-Rendered $item.TemplatePath ([IO.File]::ReadAllBytes($targetFile)))) }
+    }
     $hasLocal = Test-Path -LiteralPath $local -PathType Leaf
 
     if (-not $status -and $hasBase -and $hasTarget -and
@@ -265,6 +398,7 @@ $results = foreach ($item in $changes) {
         }
         elseif ((Get-FileHash -LiteralPath $local).Hash -eq (Get-FileHash -LiteralPath "$outFile.target").Hash) { 'applied' }
         elseif (-not $hasBase) { 'conflict' } # added in the template and locally: compare by hand
+        elseif ([IO.File]::ReadAllBytes($local) -contains 0) { 'conflict' } # binary: git merge-file cannot merge it; compare by hand
         else {
             Copy-Item -LiteralPath $local "$outFile.merged" -Force
             git merge-file -L local -L base -L template "$outFile.merged" "$outFile.base" "$outFile.target" 2>$null
@@ -274,10 +408,11 @@ $results = foreach ($item in $changes) {
     }
     if ($status -eq 'new') { Copy-Item -LiteralPath "$outFile.target" "$outFile.merged" -Force }
 
-    [pscustomobject]@{ Status = $status; Path = $item.LocalPath }
+    [pscustomobject]@{ Status = $status; Source = $item.Source; Path = $item.LocalPath }
 }
 
 Remove-Item $baseDir, $targetDir -Recurse -Force
+foreach ($dir in $setupBaseDir, $setupTargetDir) { if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force } }
 
 if ($Apply) {
     foreach ($result in $results) {

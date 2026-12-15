@@ -22,6 +22,7 @@
         </properties>
       </field>
       <field allowempty="true" column="FormBuilderLayout" columntype="longtext" guid="1362af48-2b0d-4221-a188-e920ef49b205" system="true" />
+      <field column="FormWorkspaceID" columnprecision="0" columntype="integer" enabled="true" guid="369deda5-2f24-425d-a2ce-24af332d8ce4" refobjtype="cms.workspace" reftype="Required" system="true" />
     </form>
   </ClassFormDefinition>
   <ClassGUID>be2a91e3-b191-4a74-8888-a212b9a88c6d</ClassGUID>
@@ -32,7 +33,6 @@
     <GUID>385e528a-e013-4a84-bad9-d5956408741a</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_Form</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

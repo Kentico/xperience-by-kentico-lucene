@@ -31,7 +31,6 @@
       <field column="ClassXmlSchema" guid="fa1ff4fd-b445-494b-9b34-538b978011c7" />
       <field column="ClassFormDefinition" guid="0e36af3b-04b5-477b-86d9-e4fedbb6acfd" />
       <field column="ClassTableName" guid="b211147b-2e77-4f0d-9546-e18990108532" />
-      <field column="ClassShowTemplateSelection" guid="9d6a6d71-0f1a-49f3-810c-40b830a5cba9" />
       <field column="ClassLastModified" guid="b0efc357-062e-4db3-a772-4761673faa81" />
       <field column="ClassGUID" guid="155ef725-c6a5-434f-90e6-f9a91f70d6cb" />
       <field column="ClassConnectionString" guid="81f850e0-0dbd-4298-aebf-3a73bdc3b8e4" />

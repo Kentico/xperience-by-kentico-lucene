@@ -57,7 +57,6 @@
     <GUID>d4b7561a-f188-420c-8f68-63b5c573b2bf</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_User</ClassTableName>
   <ClassType>System</ClassType>
 </cms.systemtable>
