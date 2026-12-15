@@ -189,14 +189,29 @@
   <data name="Billing address" xml:space="preserve">
     <value>Dirección de facturación</value>
   </data>
+  <data name="Buy a qualifying product and {0}." xml:space="preserve">
+    <value>Compra un producto válido y {0}.</value>
+  </data>
+  <data name="Buy a qualifying product priced {0} or more and get a cheaper one free." xml:space="preserve">
+    <value>Compra un producto válido de {0} o más y llévate otro más barato gratis.</value>
+  </data>
+  <data name="Buy a qualifying product priced {0} or more and get {1} off a cheaper one." xml:space="preserve">
+    <value>Compra un producto válido de {0} o más y llévate {1} de descuento en otro más barato.</value>
+  </data>
+  <data name="Buy a qualifying product priced {0} or more and {1}." xml:space="preserve">
+    <value>Compra un producto válido de {0} o más y {1}.</value>
+  </data>
   <data name="Buy {0} or more items and get free shipping." xml:space="preserve">
     <value>Compra {0} artículos o más y consigue el envío gratis.</value>
   </data>
   <data name="Buy {0} or more qualifying products and get the cheapest one free." xml:space="preserve">
     <value>Compra {0} productos válidos o más y llévate el más barato gratis.</value>
   </data>
-  <data name="Buy {0} or more qualifying products and get the cheapest one {1}% off." xml:space="preserve">
-    <value>Compra {0} productos válidos o más y llévate el más barato con un {1}% de descuento.</value>
+  <data name="Buy {0} or more qualifying products and get {1} off the cheapest one." xml:space="preserve">
+    <value>Compra {0} productos válidos o más y llévate {1} de descuento en el más barato.</value>
+  </data>
+  <data name="Buy {0} or more qualifying products and {1}." xml:space="preserve">
+    <value>Compra {0} productos válidos o más y {1}.</value>
   </data>
   <data name="Cart total" xml:space="preserve">
     <value>Total del carrito</value>
@@ -210,11 +225,29 @@
   <data name="Checkout" xml:space="preserve">
     <value>Pago</value>
   </data>
+  <data name="choose a free gift, {0} × one of: {1}" xml:space="preserve">
+    <value>elige un regalo, {0} × uno de: {1}</value>
+  </data>
+  <data name="choose a free gift: {0}" xml:space="preserve">
+    <value>elige un regalo: {0}</value>
+  </data>
+  <data name="Choose a variant for your free {0}." xml:space="preserve">
+    <value>Elige la variante de tu regalo {0}.</value>
+  </data>
   <data name="Choose event" xml:space="preserve">
     <value>Elegir evento</value>
   </data>
   <data name="Choose options" xml:space="preserve">
     <value>Elegir opciones</value>
+  </data>
+  <data name="Choose variant" xml:space="preserve">
+    <value>Elige la variante</value>
+  </data>
+  <data name="Choose your free gift" xml:space="preserve">
+    <value>Elige tu regalo</value>
+  </data>
+  <data name="Choose your free gifts" xml:space="preserve">
+    <value>Elige tus regalos</value>
   </data>
   <data name="Close" xml:space="preserve">
     <value>Cerrar</value>
@@ -270,8 +303,56 @@
   <data name="Fill in your details to place your order." xml:space="preserve">
     <value>Completa tus datos para realizar el pedido.</value>
   </data>
+  <data name="For every qualifying product priced {0} or more, get a cheaper one free." xml:space="preserve">
+    <value>Por cada producto válido de {0} o más, llévate otro más barato gratis.</value>
+  </data>
+  <data name="For every qualifying product priced {0} or more, get {1} off a cheaper one." xml:space="preserve">
+    <value>Por cada producto válido de {0} o más, llévate {1} de descuento en otro más barato.</value>
+  </data>
+  <data name="For every qualifying product priced {0} or more, {1}." xml:space="preserve">
+    <value>Por cada producto válido de {0} o más, {1}.</value>
+  </data>
+  <data name="For every qualifying product you buy, {0}." xml:space="preserve">
+    <value>Por cada producto válido que compres, {0}.</value>
+  </data>
+  <data name="For every {0} qualifying products you buy, get the cheapest one free." xml:space="preserve">
+    <value>Por cada {0} productos válidos que compres, llévate el más barato gratis.</value>
+  </data>
+  <data name="For every {0} qualifying products you buy, get {1} off the cheapest one." xml:space="preserve">
+    <value>Por cada {0} productos válidos que compres, llévate {1} de descuento en el más barato.</value>
+  </data>
+  <data name="For every {0} qualifying products you buy, {1}." xml:space="preserve">
+    <value>Por cada {0} productos válidos que compres, {1}.</value>
+  </data>
+  <data name="For every {0} you spend on at least two qualifying products, get one of the cheapest free." xml:space="preserve">
+    <value>Por cada {0} que gastes en al menos dos productos válidos, llévate uno de los más baratos gratis.</value>
+  </data>
+  <data name="For every {0} you spend on at least two qualifying products, get {1} off the cheapest one." xml:space="preserve">
+    <value>Por cada {0} que gastes en al menos dos productos válidos, llévate {1} de descuento en el más barato.</value>
+  </data>
+  <data name="For every {0} you spend on qualifying products, {1}." xml:space="preserve">
+    <value>Por cada {0} que gastes en productos válidos, {1}.</value>
+  </data>
+  <data name="Free" xml:space="preserve">
+    <value>Gratis</value>
+  </data>
+  <data name="Free gift" xml:space="preserve">
+    <value>Regalo</value>
+  </data>
+  <data name="Free gift added to your cart." xml:space="preserve">
+    <value>El regalo se ha añadido al carrito.</value>
+  </data>
+  <data name="Free gift removed from your cart." xml:space="preserve">
+    <value>El regalo se ha quitado del carrito.</value>
+  </data>
   <data name="Fresh crops, café openings and brewing tips — once a month, no noise." xml:space="preserve">
     <value>Nuevas cosechas, aperturas de cafeterías y consejos de preparación: una vez al mes, sin ruido.</value>
+  </data>
+  <data name="get a free {0}" xml:space="preserve">
+    <value>llévate {0} de regalo</value>
+  </data>
+  <data name="get {0} × {1} for free" xml:space="preserve">
+    <value>llévate {0} × {1} de regalo</value>
   </data>
   <data name="I agree" xml:space="preserve">
     <value>Estoy de acuerdo</value>
@@ -321,11 +402,14 @@
   <data name="No products." xml:space="preserve">
     <value>No hay productos.</value>
   </data>
+  <data name="Not applied, another discount is active." xml:space="preserve">
+    <value>No aplicado, hay otro descuento activo.</value>
+  </data>
+  <data name="Not applied, choose your free gift." xml:space="preserve">
+    <value>No aplicado, elige tu regalo.</value>
+  </data>
   <data name="Not applied, conditions are not met." xml:space="preserve">
     <value>No aplicado, no se cumplen las condiciones.</value>
-  </data>
-  <data name="Not applied, higher discount active." xml:space="preserve">
-    <value>No aplicado, hay un descuento mayor activo.</value>
   </data>
   <data name="Notes on sourcing, roasting and brewing from the Dancing Goat team." xml:space="preserve">
     <value>Apuntes sobre origen, tueste y preparación del equipo de Dancing Goat.</value>
@@ -351,11 +435,20 @@
   <data name="Order discount" xml:space="preserve">
     <value>Descuento del pedido</value>
   </data>
+  <data name="Order not created. One product in the shopping cart is no longer offered in our store, so it was removed from the cart. Review the updated order and place it again." xml:space="preserve">
+    <value>No se ha creado el pedido. Un producto del carrito de la compra ya no se ofrece en nuestra tienda, por lo que se ha eliminado del carrito. Revise el pedido actualizado y vuelva a realizarlo.</value>
+  </data>
+  <data name="Order not created. Some free gifts in the shopping cart are no longer available, so they were removed from the cart. Review the updated order and place it again." xml:space="preserve">
+    <value>No se ha creado el pedido. Algunos regalos del carrito de la compra ya no están disponibles, por lo que se han eliminado del carrito. Revise el pedido actualizado y vuelva a realizarlo.</value>
+  </data>
   <data name="Order not created. The shopping cart could not be found." xml:space="preserve">
     <value>No se ha creado el pedido. No se ha encontrado el carrito de la compra.</value>
   </data>
   <data name="Order not created. The shopping cart does not contain any available products." xml:space="preserve">
     <value>No se ha creado el pedido. El carrito de la compra no contiene ningún producto disponible.</value>
+  </data>
+  <data name="Order not created. {0} products in the shopping cart are no longer offered in our store, so they were removed from the cart. Review the updated order and place it again." xml:space="preserve">
+    <value>No se ha creado el pedido. {0} productos del carrito de la compra ya no se ofrecen en nuestra tienda, por lo que se han eliminado del carrito. Revise el pedido actualizado y vuelva a realizarlo.</value>
   </data>
   <data name="Order summary" xml:space="preserve">
     <value>Resumen del pedido</value>
@@ -507,8 +600,17 @@
   <data name="Spend {0} more on {1} products and get free shipping." xml:space="preserve">
     <value>Gasta {0} más en productos de {1} y consigue envío gratis.</value>
   </data>
+  <data name="Spend {0} on qualifying products and {1}." xml:space="preserve">
+    <value>Gasta {0} en productos válidos y {1}.</value>
+  </data>
   <data name="Spend {0} or more and get free shipping." xml:space="preserve">
     <value>Gasta {0} o más y consigue el envío gratis.</value>
+  </data>
+  <data name="Spend {0} or more on at least two qualifying products and get the cheapest one free." xml:space="preserve">
+    <value>Gasta {0} o más en al menos dos productos válidos y llévate el más barato gratis.</value>
+  </data>
+  <data name="Spend {0} or more on at least two qualifying products and get {1} off the cheapest one." xml:space="preserve">
+    <value>Gasta {0} o más en al menos dos productos válidos y llévate {1} de descuento en el más barato.</value>
   </data>
   <data name="Stay signed in" xml:space="preserve">
     <value>Mantener la sesión abierta</value>
@@ -543,6 +645,12 @@
   <data name="The product could not be added to your cart. Please try again." xml:space="preserve">
     <value>No se pudo añadir el producto a tu carrito. Inténtalo de nuevo.</value>
   </data>
+  <data name="The selected payment method is not available. Select another one." xml:space="preserve">
+    <value>El método de pago seleccionado no está disponible. Seleccione otro.</value>
+  </data>
+  <data name="The selected shipping method is not available. Select another one." xml:space="preserve">
+    <value>El método de envío seleccionado no está disponible. Seleccione otro.</value>
+  </data>
   <data name="The website now stores cookies on your computer, tracks activity, creates personalized content and processes analytics. You can find more information on our" xml:space="preserve">
     <value>En la actualidad, el sitio web almacena cookies en su ordenador, realiza un seguimiento de la actividad, crea contenidos personalizados y procesa datos analíticos. Puede encontrar más información en nuestra</value>
   </data>
@@ -572,6 +680,12 @@
   </data>
   <data name="Variant" xml:space="preserve">
     <value>Variante</value>
+  </data>
+  <data name="Variant of {0}" xml:space="preserve">
+    <value>Variante de {0}</value>
+  </data>
+  <data name="Variant updated." xml:space="preserve">
+    <value>Variante actualizada.</value>
   </data>
   <data name="View cart" xml:space="preserve">
     <value>Ver el carrito</value>
@@ -635,6 +749,9 @@
   </data>
   <data name="Your shopping cart" xml:space="preserve">
     <value>Tu carrito de la compra</value>
+  </data>
+  <data name="{0} left" xml:space="preserve">
+    <value>Quedan {0}</value>
   </data>
   <data name="{0} or {1}" xml:space="preserve">
     <value>{0} o {1}</value>

@@ -73,11 +73,10 @@
         </properties>
       </field>
       <field column="ContactCreated" guid="770b979e-92f8-44c3-8d84-410135a6b409" order="11" />
-      <field column="ContactStatusID" guid="db330726-0a21-4714-9374-18991f8f2cd7" order="12" />
-      <field column="ContactMonitored" guid="cb68cef6-6a79-44d2-8b38-4afbf19c571a" order="13" />
-      <field column="ContactOwnerUserID" guid="6b6c5e38-9b27-4500-b6c5-72511196d59c" order="14" />
-      <field column="ContactCampaign" guid="df3722c4-a6b7-47d2-9535-209ad749bbf5" order="15" />
-      <field column="ContactMobilePhone" enabled="true" guid="2427c757-3860-431e-892e-eecd1da26410" visible="true" order="16">
+      <field column="ContactMonitored" guid="cb68cef6-6a79-44d2-8b38-4afbf19c571a" order="12" />
+      <field column="ContactOwnerUserID" guid="6b6c5e38-9b27-4500-b6c5-72511196d59c" order="13" />
+      <field column="ContactCampaign" guid="df3722c4-a6b7-47d2-9535-209ad749bbf5" order="14" />
+      <field column="ContactMobilePhone" enabled="true" guid="2427c757-3860-431e-892e-eecd1da26410" visible="true" order="15">
         <settings>
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
@@ -87,7 +86,7 @@
           <fielddescriptionashtml>False</fielddescriptionashtml>
         </properties>
       </field>
-      <field column="ContactBusinessPhone" enabled="true" guid="278d9fd3-4c08-415c-8c1f-f0df9feab23b" visible="true" order="17">
+      <field column="ContactBusinessPhone" enabled="true" guid="278d9fd3-4c08-415c-8c1f-f0df9feab23b" visible="true" order="16">
         <settings>
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
@@ -97,7 +96,7 @@
           <fielddescriptionashtml>False</fielddescriptionashtml>
         </properties>
       </field>
-      <field column="ContactAddress1" enabled="true" guid="bd8c4074-63e8-4251-8293-f91987ede2de" visible="true" order="18">
+      <field column="ContactAddress1" enabled="true" guid="bd8c4074-63e8-4251-8293-f91987ede2de" visible="true" order="17">
         <settings>
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
@@ -107,7 +106,7 @@
           <fielddescriptionashtml>False</fielddescriptionashtml>
         </properties>
       </field>
-      <field column="ContactCity" enabled="true" guid="06f53e80-b855-4ab4-bd83-30d3056b1841" visible="true" order="19">
+      <field column="ContactCity" enabled="true" guid="06f53e80-b855-4ab4-bd83-30d3056b1841" visible="true" order="18">
         <settings>
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
@@ -117,7 +116,7 @@
           <fielddescriptionashtml>False</fielddescriptionashtml>
         </properties>
       </field>
-      <field column="ContactZIP" enabled="true" guid="7692d80e-b523-4051-93dd-f7e6606d9d5e" visible="true" order="20">
+      <field column="ContactZIP" enabled="true" guid="7692d80e-b523-4051-93dd-f7e6606d9d5e" visible="true" order="19">
         <settings>
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
@@ -127,9 +126,9 @@
           <fielddescriptionashtml>False</fielddescriptionashtml>
         </properties>
       </field>
-      <field column="ContactStateID" guid="9f851997-36c8-4d84-a627-3715fe954ce7" order="21" />
-      <field column="ContactCountryID" guid="02b0d2d1-854c-4771-9126-da1ba713890a" order="22" />
-      <field allowempty="true" column="ContactCountryName" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="fcb07a45-c68c-43d6-8446-407b236383d7" system="true" visible="true" order="23">
+      <field column="ContactStateID" guid="9f851997-36c8-4d84-a627-3715fe954ce7" order="20" />
+      <field column="ContactCountryID" guid="02b0d2d1-854c-4771-9126-da1ba713890a" order="21" />
+      <field allowempty="true" column="ContactCountryName" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="fcb07a45-c68c-43d6-8446-407b236383d7" system="true" visible="true" order="22">
         <properties>
           <explanationtextashtml>False</explanationtextashtml>
           <fieldcaption>{$digitalmarketing.contact.country$}</fieldcaption>
@@ -139,7 +138,7 @@
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
       </field>
-      <field allowempty="true" column="ContactStateName" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="b427c444-1ae5-4229-88a0-b410cb23289b" system="true" visible="true" order="24">
+      <field allowempty="true" column="ContactStateName" columnprecision="0" columnsize="200" columntype="text" dummy="altform" enabled="true" guid="b427c444-1ae5-4229-88a0-b410cb23289b" system="true" visible="true" order="23">
         <properties>
           <explanationtextashtml>False</explanationtextashtml>
           <fieldcaption>{$digitalmarketing.contact.state$}</fieldcaption>
@@ -149,7 +148,7 @@
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
       </field>
-      <field column="ContactNotes" enabled="true" guid="92e4dd75-3cbe-43f5-be33-0e4c99db025a" visible="true" order="25">
+      <field column="ContactNotes" enabled="true" guid="92e4dd75-3cbe-43f5-be33-0e4c99db025a" visible="true" order="24">
         <settings>
           <controlname>Kentico.Administration.TextWithLabel</controlname>
         </settings>
@@ -159,15 +158,15 @@
           <fielddescriptionashtml>False</fielddescriptionashtml>
         </properties>
       </field>
-      <field column="ContactGUID" guid="e55c63af-e2e1-4f5b-9cc3-770e7f7d80eb" order="26" />
-      <field column="ContactLastModified" guid="9fe0b186-d2d0-40af-a791-f78e2c447cb4" order="27" />
-      <field column="ContactBounces" guid="0e414b04-bfd2-4191-998a-3f9f9124879f" order="28" />
-      <field column="ContactSalesForceLeadID" guid="d84aa39e-d95c-4e53-99c4-69e5ba4aab23" order="29" />
-      <field column="ContactSalesForceLeadReplicationDisabled" guid="bbe2667c-538c-48fd-9d6c-9378207fb0df" order="30" />
-      <field column="ContactSalesForceLeadReplicationDateTime" guid="531e86dc-3c94-4fdc-83ab-ddad002c26fa" order="31" />
-      <field column="ContactSalesForceLeadReplicationSuspensionDateTime" guid="d4655c8b-f017-45d4-863d-5f9283acd11d" order="32" />
-      <field column="ContactSalesForceLeadReplicationRequired" guid="ed635ea1-58a9-40af-8429-501b10fe6f71" order="33" />
-      <field column="ContactGender" guid="6eb0cdc8-d4f1-433c-a39d-9fef3487d29e" order="34" />
+      <field column="ContactGUID" guid="e55c63af-e2e1-4f5b-9cc3-770e7f7d80eb" order="25" />
+      <field column="ContactLastModified" guid="9fe0b186-d2d0-40af-a791-f78e2c447cb4" order="26" />
+      <field column="ContactBounces" guid="0e414b04-bfd2-4191-998a-3f9f9124879f" order="27" />
+      <field column="ContactSalesForceLeadID" guid="d84aa39e-d95c-4e53-99c4-69e5ba4aab23" order="28" />
+      <field column="ContactSalesForceLeadReplicationDisabled" guid="bbe2667c-538c-48fd-9d6c-9378207fb0df" order="29" />
+      <field column="ContactSalesForceLeadReplicationDateTime" guid="531e86dc-3c94-4fdc-83ab-ddad002c26fa" order="30" />
+      <field column="ContactSalesForceLeadReplicationSuspensionDateTime" guid="d4655c8b-f017-45d4-863d-5f9283acd11d" order="31" />
+      <field column="ContactSalesForceLeadReplicationRequired" guid="ed635ea1-58a9-40af-8429-501b10fe6f71" order="32" />
+      <field column="ContactGender" guid="6eb0cdc8-d4f1-433c-a39d-9fef3487d29e" order="33" />
     </form>
   </FormDefinition>
   <FormDisplayName>Personal details - read only</FormDisplayName>

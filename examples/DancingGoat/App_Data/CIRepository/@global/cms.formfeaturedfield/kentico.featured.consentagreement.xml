@@ -2,7 +2,6 @@
 <cms.formfeaturedfield>
   <FormFeaturedFieldDescription>Featured consent agreement</FormFeaturedFieldDescription>
   <FormFeaturedFieldDisplayName>Consent agreement</FormFeaturedFieldDisplayName>
-  <FormFeaturedFieldEnabled>True</FormFeaturedFieldEnabled>
   <FormFeaturedFieldFormDefinition>
     <form version="2">
       <field allowempty="true" column="ConsentAgreement" columntype="guid" visible="true">

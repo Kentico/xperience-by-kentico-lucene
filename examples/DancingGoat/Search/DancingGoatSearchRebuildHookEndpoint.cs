@@ -1,9 +1,16 @@
 #nullable enable
 
+using System;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 using Kentico.Xperience.Lucene.Core.Indexing;
+
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 
 namespace DancingGoat.Search;
 

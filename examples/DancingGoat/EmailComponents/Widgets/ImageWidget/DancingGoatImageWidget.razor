@@ -1,3 +1,6 @@
-﻿@namespace DancingGoat.EmailComponents
+﻿@using DancingGoat.AiDisclosure
+
+@namespace DancingGoat.EmailComponents
 
 <mj-image src="@Url" alt="@AlternativeText" align="@Properties.Alignment" width="@Properties.Width" height="@Properties.Height" />
+<AiImageLabel Origin="@AiProvenanceOrigin" />

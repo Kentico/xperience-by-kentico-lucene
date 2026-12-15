@@ -18,6 +18,12 @@
       <field allowempty="true" column="ContentItemCommonDataFirstPublishedWhen" columnprecision="7" columntype="datetime" enabled="true" guid="1318327e-9a4c-47e7-be2e-3da0fe99c15e" system="true" />
       <field allowempty="true" column="ContentItemCommonDataLastPublishedWhen" columnprecision="7" columntype="datetime" enabled="true" guid="169ce320-e362-4b70-b4dd-cc055082c254" system="true" />
       <field allowempty="true" column="ContentItemCommonDataAiProvenance" columnprecision="0" columntype="longtext" enabled="true" guid="201b1fba-6c7c-46e1-badc-077eab8f4df1" system="true" />
+      <field allowempty="true" column="ContentItemCommonDataContentItemVariationID" columnprecision="0" columntype="integer" enabled="true" guid="6fb61285-19ff-45b3-a80e-c5ee8dc5c575" refobjtype="cms.contentitemvariation" reftype="Required" system="true" />
+      <field column="ContentItemCommonDataIsMainVariation" columnprecision="0" columntype="boolean" enabled="true" guid="bf4c1e4d-012c-4f55-882a-580950202e11" system="true">
+        <properties>
+          <defaultvalue>True</defaultvalue>
+        </properties>
+      </field>
       <schema guid="7c7b596d-5b91-40a5-8ded-f2e4757d8e66" name="SEOFields">
         <properties>
           <description>Schema representing SEO fields </description>

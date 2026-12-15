@@ -1,0 +1,16 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<cms.workspacedatapermission>
+  <WorkspaceDataPermissionApplicationName>Kentico.Xperience.Application.Forms</WorkspaceDataPermissionApplicationName>
+  <WorkspaceDataPermissionGUID>b99454f5-910a-426c-bd67-cca53724f42c</WorkspaceDataPermissionGUID>
+  <WorkspaceDataPermissionPermissionName>Delete</WorkspaceDataPermissionPermissionName>
+  <WorkspaceDataPermissionRoleID>
+    <CodeName>DancingGoat.DigitalChannelManager</CodeName>
+    <GUID>80f9aa61-d17c-45f0-9b9a-9ff3c301438c</GUID>
+    <ObjectType>cms.role</ObjectType>
+  </WorkspaceDataPermissionRoleID>
+  <WorkspaceDataPermissionWorkspaceID>
+    <CodeName>KenticoDefault</CodeName>
+    <GUID>4b7abcdb-566f-4926-a976-1c8c9600ae60</GUID>
+    <ObjectType>cms.workspace</ObjectType>
+  </WorkspaceDataPermissionWorkspaceID>
+</cms.workspacedatapermission>

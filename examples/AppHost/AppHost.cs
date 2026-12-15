@@ -5,7 +5,7 @@ using Microsoft.Extensions.Configuration;
 // SQL Server ("Sql:UseExistingServer" in appsettings.json, AppHost user secrets, or environment):
 //   true  (default) DancingGoat uses its connection string from user secrets
 //                   (scripts/Initialize-Database.ps1 or the setup-local skill)
-//   false           a persistent SQL Server container; the database is initialized on first run
+//   false           a persistent Azure SQL Database container; the database is created on first run
 //
 // Mailpit ("Mail:UseExistingServer", same sources):
 //   true  (default) DancingGoat uses the machine-wide Mailpit at localhost:1025
@@ -83,7 +83,10 @@ if (!builder.Configuration.GetValue("Sql:UseExistingServer", true))
 {
     const string databaseName = "xperience-by-kentico-lucene";
 
+    // The Azure SQL Database container (public preview) in place of the default SQL Server image: Xperience
+    // SaaS runs on Azure SQL Database. Only a :latest tag is published.
     var sql = builder.AddSqlServer("sql")
+        .WithImage("mssql/azure-sql-db-server", "latest")
         .WithDataVolume()
         .WithLifetime(ContainerLifetime.Persistent);
 

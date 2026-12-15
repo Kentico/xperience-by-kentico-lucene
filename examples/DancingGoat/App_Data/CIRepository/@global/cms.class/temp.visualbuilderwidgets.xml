@@ -19,7 +19,6 @@
     <GUID>87975c89-f788-4e6c-a91f-08f38097cc32</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>Temp_VisualBuilderWidgets</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

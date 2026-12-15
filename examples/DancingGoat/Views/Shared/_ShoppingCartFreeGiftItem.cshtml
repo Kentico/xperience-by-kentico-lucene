@@ -1,0 +1,57 @@
+@using DancingGoat.Models
+@using Kentico.Content.Web.Mvc.Routing
+
+@inject IPreferredLanguageRetriever currentLanguageRetriever
+
+@model ShoppingCartFreeGiftItemViewModel
+
+@{
+    var routeData = new Dictionary<string, string> { { "languageName", currentLanguageRetriever.Get() } };
+    var selectKeyPrefix = $"gift-variant-{Model.PromotionId}-{Model.ContentItemId}";
+    var selectId = $"{selectKeyPrefix}-{Model.SelectedVariantId}";
+}
+
+<div class="cart-line cart-gift-line">
+    <partial name="_ShoppingCartThumbnail" model="(Model.ImageUrl, Model.DetailUrl)" />
+    <div class="cart-line-body">
+        <div class="cart-line-main">
+            <div class="cart-gift-name-row"><a class="cart-name" href="@Model.DetailUrl">@Model.Name</a><span class="chip chip-sale">@HtmlLocalizer["Free gift"]</span></div>
+            <div class="cart-meta">
+                @if (!string.IsNullOrEmpty(Model.Sku))
+                {
+                    <span class="cart-sku">@Model.Sku</span><text> &middot; </text>
+                }
+                @Model.PromotionName
+                <br />
+                @HtmlLocalizer["Quantity"]: @Model.Quantity
+            </div>
+            @if (Model.HasVariants)
+            {
+                <form class="cart-gift-variant" data-cart-form asp-action="ChangeGiftVariant" asp-controller="DancingGoatShoppingCart" asp-all-route-data="@routeData" method="post">
+                    <input type="hidden" name="promotionId" value="@Model.PromotionId" />
+                    <input type="hidden" name="contentItemId" value="@Model.ContentItemId" />
+                    <input type="hidden" name="variantId" value="@Model.SelectedVariantId" />
+                    <label class="visually-hidden" for="@selectId">@HtmlLocalizer["Variant of {0}", Model.Name]</label>
+                    <div class="select-wrap">
+                        <select id="@selectId" name="newVariantId" class="select" data-gift-variant-select="@selectKeyPrefix" data-cart-focus="@selectId">
+                            @foreach (var variant in Model.Variants)
+                            {
+                                <option value="@variant.VariantId" selected="@(variant.VariantId == Model.SelectedVariantId)">@variant.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="qty-update" data-gift-variant-submit data-cart-focus="@selectId" data-cart-announce="@HtmlLocalizer["Variant updated."]">@HtmlLocalizer["Update"]</button>
+                </form>
+            }
+        </div>
+        <div class="cart-line-side">
+            <div class="line-total"><s class="price-old"><price>@Model.ListPrice</price></s> <span>@HtmlLocalizer["Free"]</span></div>
+            <form data-cart-form asp-action="RemoveGift" asp-controller="DancingGoatShoppingCart" asp-all-route-data="@routeData" method="post">
+                <input type="hidden" name="promotionId" value="@Model.PromotionId" />
+                <input type="hidden" name="contentItemId" value="@Model.ContentItemId" />
+                <input type="hidden" name="variantId" value="@Model.SelectedVariantId" />
+                <button type="submit" class="link-remove" data-gift-remove="@Model.PromotionId" data-cart-focus="gift-@Model.PromotionId" data-cart-focus-group="line" data-cart-announce="@HtmlLocalizer["Free gift removed from your cart."]">@HtmlLocalizer["Remove"] <span class="visually-hidden">@Model.Name</span></button>
+            </form>
+        </div>
+    </div>
+</div>

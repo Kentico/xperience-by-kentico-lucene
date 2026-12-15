@@ -9,7 +9,7 @@
 @if (!string.IsNullOrEmpty(Model?.Properties?.Title))
 {
     <div class="ktc-section-title">
-        @Html.Raw(Html.Kentico().ResolveRichText(Model.Properties.Title))
+        <ai-rich-text html="@Html.Kentico().ResolveRichText(Model.Properties.Title)" />
     </div>
 }
 

@@ -10,7 +10,21 @@ Claude.
 
 - Exact .NET 11 SDK in `global.json`, .NET 10 runtime/targets.
 - Supported Node 26 from the admin client/e2e `engines` declarations.
-- Existing SQL Server and Mailpit (SMTP localhost:1025, UI localhost:8025) by default.
+- SQL Server: one server serves every Xperience project on the machine (each database
+  has its own name), and a machine can have several SQL Server containers and local
+  installs on different ports. Never assume port 1433 is the right server. List what is
+  there (`docker ps -a` with images and ports; local installs the user names) and ask
+  the user which to use, or whether to start a new container. Done for this item when
+  you have the server (`localhost,<port>` or an instance name like `localhost\SQLEXPRESS`)
+  and its login: `sa` / `Pass@12345`, another SQL login, or Windows authentication.
+  - New container: use `xperience-sql` if it exists (`docker start xperience-sql`;
+    `docker port xperience-sql 1433` gives its port). Otherwise, with permission, pick a
+    free host port (1433 if nothing listens there) and start the Azure SQL Database
+    container ("Database" in `docs/Contributing-Setup.md`):
+    `docker run -d --name xperience-sql --restart unless-stopped -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Pass@12345 -p 127.0.0.1:<port>:1433 -p [::1]:<port>:1433 -v xperience-sql-data:/var/opt/mssql mcr.microsoft.com/mssql/azure-sql-db-server:latest`
+  - Existing server: confirm the login works before using it; a server on the expected
+    port can be another engine with another `sa` password.
+- Existing Mailpit (SMTP localhost:1025, UI localhost:8025) by default.
 - Aspire CLI for orchestration, optional for direct site/client startup. If
   `aspire --version` fails, point the user to
   [install the Aspire CLI](https://aspire.dev/get-started/install-cli/) (the `aspire`
@@ -42,7 +56,7 @@ Non-Xperience dependency versions must be at least the adopted template's versio
 newer compatible fixes must satisfy its cooldown/minimum-release-age. Setup itself
 does not change manifests or locks to bypass missing-dependency errors.
 dbmanager comes from root `.config/dotnet-tools.json` and must match sample
-Xperience **31.10.0**; library minimum **31.6.0** is intentionally separate.
+Xperience **32.0.1**; library minimum **31.6.0** is intentionally separate.
 
 ## 4. New database
 
@@ -54,17 +68,24 @@ database. Never rotate the committed macro salt, sample identities or user-secre
 .\scripts\Initialize-Database.ps1 -DatabaseName <new-local-database> -LicenseFile <path> -Configuration Release
 ```
 
-Optional `-ServerName <server>` and `-Username ""` select Windows authentication.
+Always add the server and login from step 1: `-ServerName <server>`, plus
+`-Username ""` for Windows authentication or `-Username` / `-Password` for a SQL login
+(`sa` / `Pass@12345` for the container). Without `-ServerName` the script uses the
+connection string an earlier run saved to DancingGoat user secrets, which can be a
+different server.
 Default `-SaveTo UserSecrets` saves the connection into the existing sample's
 user-secrets store; disclose that it switches that sample's local database.
-`-SaveTo None` makes no persistent connection change; supply the matching
+`-SaveTo None` makes no persistent connection change (it still reads the saved
+connection string when `-ServerName` is omitted); supply the matching
 `ConnectionStrings__CMSConnectionString` when running the sample afterward.
+`-Drop` only drops the named database (for example the temporary
+`<name>-update` database of an Xperience update).
 CI explicitly uses `-SaveTo AppSettings` in an isolated CI checkout.
 `-IfNotReady` may **update** an existing database; use only with approval for that
 database update.
 After Ready status or a successful update, UserSecrets/Salt modes remove a stale
 local macro salt override so ordinary startup uses the committed CI salt.
-None mode never accesses user secrets.
+None mode only reads user secrets (for the saved connection string); it never writes them.
 
 The script seeds stock data, signs with the existing committed salt, restores all
 Lucene CI objects and enables CI. It restores committed appsettings on failure or

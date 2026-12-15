@@ -17,7 +17,6 @@
     <GUID>b8cebc73-6fe5-4428-b522-8c7841d89af8</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>CMS_WebFarmServerMonitoring</ClassTableName>
   <ClassType>Other</ClassType>
 </cms.class>

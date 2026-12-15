@@ -2,6 +2,7 @@ using CMS.Base;
 using CMS.Commerce;
 using CMS.ContentEngine;
 
+using DancingGoat.AiDisclosure;
 using DancingGoat.Commerce;
 using DancingGoat.Models;
 using DancingGoat.Services;
@@ -25,6 +26,7 @@ namespace DancingGoat
             services.AddSingleton<CurrentWebsiteChannelPrimaryLanguageRetriever>();
             services.AddSingleton<TagRetriever>();
             services.AddSingleton<WebPageUrlProvider>();
+            services.AddScoped<IAiRichTextImageResolver, AiRichTextImageResolver>();
         }
 
 
@@ -45,15 +47,17 @@ namespace DancingGoat
             services.AddSingleton<CountryStateRepository>();
             services.AddSingleton<ProductRepository>();
             services.AddSingleton<PaymentRepository>();
-            services.AddSingleton<PromotionCouponRepository>();
             services.AddSingleton<PromotionRepository>();
             services.AddSingleton<PromotionBreakdownProvider>();
             services.AddSingleton<PriceCalculationTotalsCalculator>();
+            services.AddSingleton<FreeGiftViewModelProvider>();
+            services.AddSingleton<ShoppingCartFreeGiftService>();
             services.AddSingleton<ShippingRepository>();
             services.AddTransient<UpsellOrderDiscountService>();
             services.AddTransient<UpsellFreeShippingService>();
             services.AddTransient<FreeShippingEligibilityService>();
             services.AddTransient<CartItemDiscountEligibilityService>();
+            services.AddTransient<FreeGiftEligibilityService>();
             services.AddTransient<ShippingMethodOptionsService>();
             services.AddTransient<IPriceFormatter, PriceFormatter>();
 

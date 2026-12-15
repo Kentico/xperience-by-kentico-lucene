@@ -167,19 +167,16 @@ Now, use the services in your custom strategy to add the scraped content to the 
 
 private const string CRAWLER_CONTENT_FIELD_NAME = "Content";
 
-private readonly IWebPageQueryResultMapper webPageMapper;
 private readonly IContentQueryExecutor queryExecutor;
 private readonly WebScraperHtmlSanitizer htmlSanitizer;
 private readonly WebCrawlerService webCrawler;
 
 public ExampleSearchIndexingStrategy(
-    IWebPageQueryResultMapper webPageMapper,
     IContentQueryExecutor queryExecutor,
     WebScraperHtmlSanitizer htmlSanitizer,
     WebCrawlerService webCrawler
 )
 {
-    this.webPageMapper = webPageMapper;
     this.queryExecutor = queryExecutor;
     this.htmlSanitizer = htmlSanitizer;
     this.webCrawler = webCrawler;

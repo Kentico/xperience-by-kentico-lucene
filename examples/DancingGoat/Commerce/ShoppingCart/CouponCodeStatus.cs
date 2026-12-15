@@ -13,10 +13,15 @@
 
         /// <summary>
         /// The coupon code exists and is valid in the current context,
-        /// but has not been applied because another coupon providing a higher
-        /// discount was applied instead.
+        /// but another promotion was applied instead.
         /// </summary>
-        Applicable,
+        Outranked,
+
+        /// <summary>
+        /// The coupon code exists and its promotion offers free gifts,
+        /// but none of them is claimed yet.
+        /// </summary>
+        Offered,
 
         /// <summary>
         /// The coupon code exists, but cannot be applied in the current context

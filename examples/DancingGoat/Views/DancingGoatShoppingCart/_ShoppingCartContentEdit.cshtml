@@ -13,18 +13,35 @@
     @foreach (var cartItem in Model.Items)
     {
         <partial name="_ShoppingCartItem" model="new ShoppingCartItemDisplayViewModel(cartItem, languageName)" />
+        @foreach (var freeGiftOffer in Model.FreeGiftOffers.Where(freeGiftOffer => Model.Items.LastOrDefault(freeGiftOffer.CountsTowardMinimumRequirement) == cartItem))
+        {
+            @* The free gift items come first, so an added gift shows up above the gift picker. *@
+            <div class="cart-line-group">
+                @foreach (var freeGiftItem in freeGiftOffer.FreeGiftItems)
+                {
+                    <partial name="_ShoppingCartFreeGiftItem" model="freeGiftItem" />
+                }
+                @if (freeGiftOffer.HasRemainingGifts)
+                {
+                    <partial name="_ShoppingCartFreeGiftOffer" model="freeGiftOffer" />
+                }
+            </div>
+        }
     }
 </div>
 
-@if (Model.OrderDiscountText != null)
+@if (Model.OrderDiscountText != null || Model.FreeShippingText != null)
 {
-    <p class="cart-banner">@Model.OrderDiscountText</p>
-}
-
-
-@if (Model.FreeShippingText != null)
-{
-    <p class="cart-banner">@Model.FreeShippingText</p>
+    <div class="cart-banners">
+        @if (Model.OrderDiscountText != null)
+        {
+            <p class="cart-banner">@Model.OrderDiscountText</p>
+        }
+        @if (Model.FreeShippingText != null)
+        {
+            <p class="cart-banner">@Model.FreeShippingText</p>
+        }
+    </div>
 }
 
 <partial name="_ShoppingCartCoupons" model="Model" />

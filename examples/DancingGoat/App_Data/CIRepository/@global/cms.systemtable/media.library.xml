@@ -23,7 +23,6 @@
     <GUID>f1ae7bb7-e5e2-4944-b0a6-c92be4f95982</GUID>
     <ObjectType>cms.resource</ObjectType>
   </ClassResourceID>
-  <ClassShowTemplateSelection>False</ClassShowTemplateSelection>
   <ClassTableName>Media_Library</ClassTableName>
   <ClassType>System</ClassType>
 </cms.systemtable>

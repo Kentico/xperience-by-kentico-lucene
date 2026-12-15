@@ -1,5 +1,9 @@
 #nullable enable
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 using Kentico.Xperience.Lucene.Core.Search;
 
 using Microsoft.AspNetCore.WebUtilities;

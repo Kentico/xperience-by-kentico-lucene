@@ -29,7 +29,7 @@ Before a commit, run `npm run typecheck`, `npm run lint`, and `npm run format:ch
 
 ## CI
 
-The `build_and_test` CI job runs static checks and the Release build/tests for every pull request. The `e2e` job needs the `XPERIENCE_LICENSE_KEY` secret (an Actions secret, and a Dependabot secret for Dependabot PRs; the Kentico organization manages both for its repositories) and uses `scripts/Initialize-Database.ps1 -NoContinuousIntegration` to create the database and restore the sample's CI repository, with Continuous Integration left off, before running browser coverage. When the secret is unavailable, the job reports an explicit skip; this is not a runtime test pass.
+The `build_and_test` CI job runs static checks and the Release build/tests for every pull request. The `e2e` job needs the `XPERIENCE_LICENSE_KEY` secret (an Actions secret, and a Dependabot secret for Dependabot PRs; the Kentico organization manages both for its repositories). It starts the Azure SQL Database and Mailpit containers in the background while it builds in Release (`.github/scripts/Start-Containers.ps1`: each image pull times out and is retried, since a job service pull cannot be), then uses `scripts/Initialize-Database.ps1 -NoContinuousIntegration` to create the database and restore the sample's CI repository, with Continuous Integration left off, before running browser coverage. When the secret is unavailable, the job reports an explicit skip; this is not a runtime test pass.
 
 ## Configuration
 

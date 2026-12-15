@@ -2,4 +2,4 @@
 
 namespace DancingGoat.Commerce;
 
-public record DancingGoatPriceCalculationRequest : PriceCalculationRequestBase<DancingGoatPriceCalculationRequestItem, AddressDto>;
+public record DancingGoatPriceCalculationRequest : PriceCalculationRequestBase<DancingGoatPriceCalculationRequestItem, DancingGoatPriceCalculationRequestFreeGiftItem, AddressDto>;

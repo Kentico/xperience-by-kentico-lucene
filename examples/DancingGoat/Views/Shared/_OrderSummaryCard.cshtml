@@ -21,6 +21,19 @@
                     <span><price>@item.TotalPrice</price></span>
                 </div>
             }
+            @foreach (var claimedGift in Model.ShoppingCart.ClaimedFreeGifts)
+            {
+                <div class="co-line">
+                    <span class="co-thumb">
+                        @if (!string.IsNullOrEmpty(claimedGift.ImageUrl))
+                        {
+                            <img src="@Url.Content(claimedGift.ImageUrl)" alt="" loading="lazy" />
+                        }
+                    </span>
+                    <span>@claimedGift.Name <span class="co-qty">&times; @claimedGift.Quantity.ToString("0.##")</span></span>
+                    <span class="co-gift">@HtmlLocalizer["Free"]</span>
+                </div>
+            }
         </div>
         <hr class="co-divider" />
 

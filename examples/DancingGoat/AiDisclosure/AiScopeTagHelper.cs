@@ -3,6 +3,7 @@
 using CMS.ContentEngine;
 using CMS.Core;
 
+using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Razor.TagHelpers;
@@ -11,7 +12,8 @@ namespace DancingGoat.AiDisclosure;
 
 /// <summary>
 /// Wraps a field shown to website visitors in an AI scope: the AI origin label with a caption, and the field itself.
-/// The label is a toggle that underlines the text of the field. Renders only the field when it is not marked.
+/// For text, the label is a toggle that underlines the text of the field; for an image, it is a plain mark on the
+/// picture. Renders only the field when it is not marked.
 /// </summary>
 /// <remarks>
 /// The markup is rendered by the <c>_AiScope</c> partial view.
@@ -49,15 +51,16 @@ public sealed class AiScopeTagHelper : TagHelper
 
 
     /// <summary>
-    /// Position of the label relative to the field. Defaults to <see cref="AiLabelPosition.Before"/>.
-    /// </summary>
-    public AiLabelPosition LabelPosition { get; set; } = AiLabelPosition.Before;
-
-
-    /// <summary>
     /// Renders the scope for a dark surface, such as the story band.
     /// </summary>
     public bool OnDarkSurface { get; set; }
+
+
+    /// <summary>
+    /// Kind of content the scope discloses. Defaults to <see cref="AiScopeSubject.Text"/>, whose label is a toggle
+    /// above the text with a caption; the label of an <see cref="AiScopeSubject.Image"/> is a plain mark on the picture.
+    /// </summary>
+    public AiScopeSubject Subject { get; set; } = AiScopeSubject.Text;
 
 
     /// <summary>
@@ -78,13 +81,11 @@ public sealed class AiScopeTagHelper : TagHelper
             return;
         }
 
-        var model = new AiScopeViewModel(
-            Origin == AiProvenanceOrigin.AiGenerated ? "ai-generated" : "ai-modified",
-            Origin == AiProvenanceOrigin.AiGenerated ? 114 : 102,
-            GetResourceString("label"),
-            GetResourceString("caption"),
+        var model = CreateViewModel(
+            localizationService,
+            Origin,
+            Subject,
             $"ai-scope-{context.UniqueId}",
-            LabelPosition,
             OnDarkSurface,
             await output.GetChildContentAsync());
 
@@ -93,6 +94,31 @@ public sealed class AiScopeTagHelper : TagHelper
     }
 
 
-    private string GetResourceString(string suffix) =>
-        localizationService.GetString($"dancinggoat.aidisclosure.{Origin.ToString().ToLowerInvariant()}.{suffix}");
+    internal static AiScopeViewModel CreateViewModel(
+        ILocalizationService localizationService,
+        AiProvenanceOrigin origin,
+        AiScopeSubject subject,
+        string bodyId,
+        bool onDarkSurface,
+        IHtmlContent content)
+    {
+        var isGenerated = origin == AiProvenanceOrigin.AiGenerated;
+        var labelFileName = isGenerated ? "ai-generated" : "ai-modified";
+        var labelWidth = isGenerated ? 114 : 102;
+        var caption = subject == AiScopeSubject.Text ? GetResourceString(localizationService, origin, "caption") : null;
+
+        return new AiScopeViewModel(
+            labelFileName,
+            labelWidth,
+            GetResourceString(localizationService, origin, "label"),
+            caption,
+            bodyId,
+            onDarkSurface,
+            subject,
+            content);
+    }
+
+
+    private static string GetResourceString(ILocalizationService localizationService, AiProvenanceOrigin origin, string suffix) =>
+        localizationService.GetString($"dancinggoat.aidisclosure.{origin.ToString().ToLowerInvariant()}.{suffix}");
 }

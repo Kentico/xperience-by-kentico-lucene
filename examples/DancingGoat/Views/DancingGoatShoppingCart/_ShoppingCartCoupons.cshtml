@@ -25,7 +25,8 @@
                     @(coupon.Status switch
                     {
                         CouponCodeStatus.Applied => HtmlLocalizer["Applied."],
-                        CouponCodeStatus.Applicable => HtmlLocalizer["Not applied, higher discount active."],
+                        CouponCodeStatus.Outranked => HtmlLocalizer["Not applied, another discount is active."],
+                        CouponCodeStatus.Offered => HtmlLocalizer["Not applied, choose your free gift."],
                         CouponCodeStatus.NotApplicable => HtmlLocalizer["Not applied, conditions are not met."],
                         _ => HtmlLocalizer["Unknown coupon status."]
                     })

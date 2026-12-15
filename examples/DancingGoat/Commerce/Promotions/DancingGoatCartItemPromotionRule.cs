@@ -6,6 +6,8 @@ using CMS.Commerce;
 
 using DancingGoat.Commerce;
 
+using Kentico.Xperience.Admin.DigitalCommerce;
+
 [assembly: RegisterPromotionRule<DancingGoatCartItemPromotionRule>(DancingGoatCartItemPromotionRule.IDENTIFIER, PromotionType.CartItem, "{$dancinggoat.cartitempromotionrule.sample.name$}")]
 
 namespace DancingGoat.Commerce;
@@ -15,9 +17,13 @@ namespace DancingGoat.Commerce;
 /// </summary>
 /// <remarks>
 /// This is a sample implementation demonstrating how to create a custom cart item promotion rule.
-/// It applies promotions to cart items in the promotion rule's scope (categories, tags, or specific product selection) and the quantity purchased.
+/// The rule discounts the cheapest items when the cart items in the promotion's <see cref="DancingGoatCartItemPromotionRuleProperties.Scope"/>
+/// reach the minimum purchase requirement. The base class's
+/// <see cref="CartItemPromotionRule{TPromotionRuleProperties, TPriceCalculationRequest, TPriceCalculationResult}.GetDiscountedQuantity"/>
+/// method counts the discounted items, and its <see cref="CartItemPromotionRule{TPromotionRuleProperties, TPriceCalculationRequest, TPriceCalculationResult}.GetDiscountAmount"/>
+/// method calculates the discount of each item.
 /// </remarks>
-public sealed class DancingGoatCartItemPromotionRule : CartItemPromotionRuleBase<DancingGoatCartItemPromotionRuleProperties, DancingGoatPriceCalculationRequest, DancingGoatPriceCalculationResult>
+public sealed class DancingGoatCartItemPromotionRule : CartItemPromotionRule<DancingGoatCartItemPromotionRuleProperties, DancingGoatPriceCalculationRequest, DancingGoatPriceCalculationResult>
 {
     /// <summary>
     /// Unique identifier for this promotion rule.
@@ -26,49 +32,46 @@ public sealed class DancingGoatCartItemPromotionRule : CartItemPromotionRuleBase
 
 
     /// <summary>
-    /// Gets the promotion candidates that discount the cheapest units in the promotion rule's scope.
+    /// Gets the promotion candidates that discount the cheapest items in the promotion rule's scope.
     /// </summary>
     /// <param name="calculationData">Price calculation data containing the cart items.</param>
     /// <returns>
-    /// One promotion candidate for every cart line containing a discounted unit. Each candidate holds the quantity of discounted units,
-    /// the discount amount taken off the line, and the full-priced units that triggered the discount.
-    /// Returns an empty list if the cart items in the promotion rule's scope do not meet the minimum quantity.
+    /// One promotion candidate for every cart line containing a discounted item.
+    /// Returns an empty list if the cart items in the promotion rule's scope do not meet the minimum purchase requirement.
     /// </returns>
     public override IReadOnlyList<CartItemPromotionCandidate> GetPromotionCandidates(IPriceCalculationData<DancingGoatPriceCalculationRequest, DancingGoatPriceCalculationResult> calculationData)
     {
-        if (Properties.MinimumQuantity < 2)
-        {
-            return [];
-        }
-
         var scopeItems = calculationData.Result.Items
             .Where(item => DancingGoatCartItemPromotionRuleUtils.IsInScope(Properties, item.ProductData))
             .ToList();
 
-        var scopedUnitsCount = scopeItems.Sum(item => (int)item.Quantity);
-        if (scopedUnitsCount < Properties.MinimumQuantity)
+        var discountedUnitsCount = GetDiscountedQuantity(scopeItems);
+        if (discountedUnitsCount == 0)
         {
             return [];
         }
 
-        var discountedUnitsCount = scopedUnitsCount / Properties.MinimumQuantity;
-
-        return CreateCandidatesForCheapestUnits(scopeItems, discountedUnitsCount);
+        return CreateCandidatesForCheapestUnits(scopeItems, GetItemsMeetingMinimumRequirement(scopeItems), discountedUnitsCount);
     }
 
 
     /// <summary>
-    /// Gets a short label that shows what the promotion takes off the cheapest unit.
-    /// </summary>
-    /// <returns>The discount percentage.</returns>
-    public override string GetDiscountValueLabel() => $"{Properties.DiscountPercentage}%";
-
-
-    /// <summary>
-    /// Discounts the cheapest <paramref name="discountedUnitsCount"/> units in the cart and returns one candidate for
+    /// Discounts the cheapest <paramref name="discountedUnitsCount"/> units in the promotion rule's scope and returns one candidate for
     /// every cart line that holds a discounted unit.
     /// </summary>
-    private IReadOnlyList<CartItemPromotionCandidate> CreateCandidatesForCheapestUnits(IEnumerable<IPriceCalculationResultItem<ProductIdentifier, ProductData>> scopeItems, int discountedUnitsCount)
+    /// <param name="scopeItems">The cart items in the promotion rule's scope, whose units can get the discount.</param>
+    /// <param name="itemsMeetingMinimumRequirement">The cart items whose full-priced units can trigger the discount.</param>
+    /// <param name="discountedUnitsCount">The number of units to discount.</param>
+    /// <remarks>
+    /// The units are ordered by their list price, regardless of the catalog discounts.
+    /// Every discounted unit records the full-priced units that triggered it as trigger items: the other units of the required quantity for a minimum quantity,
+    /// and one unit priced at the value or more for a minimum item price. For a minimum purchase amount, the candidates have no trigger items,
+    /// because the purchase amount triggers the discount, not particular units.
+    /// </remarks>
+    private IReadOnlyList<CartItemPromotionCandidate> CreateCandidatesForCheapestUnits(
+        IEnumerable<IPriceCalculationResultItem<ProductIdentifier, ProductData>> scopeItems,
+        IReadOnlyCollection<IPriceCalculationResultItem<ProductIdentifier, ProductData>> itemsMeetingMinimumRequirement,
+        int discountedUnitsCount)
     {
         var discountedLines = new List<(IPriceCalculationResultItem<ProductIdentifier, ProductData> Item, int DiscountedQuantity)>();
         var fullPricedUnits = new List<ProductIdentifier>();
@@ -86,14 +89,23 @@ public sealed class DancingGoatCartItemPromotionRule : CartItemPromotionRuleBase
                 unitsToDiscount -= discountedQuantity;
             }
 
-            var fullPricedQuantity = itemUnits - discountedQuantity;
-            for (var i = 0; i < fullPricedQuantity; i++)
+            if (itemsMeetingMinimumRequirement.Contains(item))
             {
-                fullPricedUnits.Add(item.ProductIdentifier);
+                var fullPricedQuantity = itemUnits - discountedQuantity;
+                for (var i = 0; i < fullPricedQuantity; i++)
+                {
+                    fullPricedUnits.Add(item.ProductIdentifier);
+                }
             }
         }
 
-        var fullPricedUnitsPerDiscountedUnit = Properties.MinimumQuantity - 1;
+        var fullPricedUnitsPerDiscountedUnit = Properties.MinimumRequirementType switch
+        {
+            CartItemMinimumRequirementType.Quantity => (int)Properties.MinimumRequirementValue - 1,
+            CartItemMinimumRequirementType.Price => 0,
+            CartItemMinimumRequirementType.ItemPrice => 1,
+            _ => 0
+        };
         var takenFullPricedUnitsCount = 0;
 
         var candidates = new List<CartItemPromotionCandidate>();
@@ -108,7 +120,7 @@ public sealed class DancingGoatCartItemPromotionRule : CartItemPromotionRuleBase
             candidates.Add(new CartItemPromotionCandidate
             {
                 ProductIdentifier = item.ProductIdentifier,
-                UnitPriceDiscountAmount = item.ProductData.UnitPrice * (Properties.DiscountPercentage / 100m),
+                UnitPriceDiscountAmount = GetDiscountAmount(item.ProductData.UnitPrice),
                 DiscountedQuantity = discountedQuantity,
                 PromotionTriggerItems = triggerUnits
                     .GroupBy(productIdentifier => productIdentifier)

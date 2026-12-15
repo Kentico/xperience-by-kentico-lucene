@@ -168,20 +168,19 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
 
 It is up to your implementation how you want to retrieve the content or data to be indexed. However, any web page item could be retrieved using a generic `GetPage<T>` method. In the example below, you specify that you want to retrieve `ArticlePage` item in the provided language on the channel using provided id and content type.
 
+Use `IContentQueryExecutor` with `ContentItemQueryBuilder` and `GetMappedResult<T>`, which maps results to the content type models registered with `[RegisterContentTypeMapping]` (the default for generated classes). Avoid `IContentRetriever` here: it derives its context (channel, language, preview mode) from the current HTTP request, and indexing runs on background threads without one.
+
 ```csharp
 public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
 {
     // Other fields defined in previous examples
     // ...
 
-    private readonly IWebPageQueryResultMapper webPageMapper;
     private readonly IContentQueryExecutor queryExecutor;
 
     public ExampleSearchIndexingStrategy(
-        IWebPageQueryResultMapper webPageMapper,
         IContentQueryExecutor queryExecutor)
     {
-        this.webPageMapper = webPageMapper;
         this.queryExecutor = queryExecutor;
     }
 
@@ -198,7 +197,7 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
     }
 
     private async Task<T?> GetPage<T>(Guid id, string channelName, string languageName, string contentTypeName)
-        where T : IWebPageFieldsSource, new()
+        where T : IWebPageFieldsSource
     {
         var query = new ContentItemQueryBuilder()
             .ForContentType(contentTypeName,
@@ -210,7 +209,7 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
                         .TopN(1))
             .InLanguage(languageName);
 
-        var result = await queryExecutor.GetWebPageResult(query, webPageMapper.Map<T>);
+        var result = await queryExecutor.GetMappedResult<T>(query);
 
         return result.FirstOrDefault();
     }
@@ -241,17 +240,14 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
     // Other fields defined in previous examples
     // ...
 
-    private readonly IWebPageQueryResultMapper webPageMapper;
     private readonly IContentQueryExecutor queryExecutor;
     private readonly ILuceneConfigurationStorageService configurationStorageService;
 
     public ExampleSearchIndexingStrategy(
-        IWebPageQueryResultMapper webPageMapper,
         IContentQueryExecutor queryExecutor,
         ILuceneConfigurationStorageService configurationStorageService
     )
     {
-        this.webPageMapper = webPageMapper;
         this.queryExecutor = queryExecutor;
         this.configurationStorageService = configurationStorageService;
     }
@@ -289,7 +285,7 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
                             .Linking(nameof(ArticlePage.ArticlePageArticle), new[] { changedItem.ItemID }))
                 .InLanguage(changedItem.LanguageName);
 
-            var pages = await queryExecutor.GetWebPageResult(query, webPageMapper.Map<ArticlePage>, cancellationToken: cancellationToken);
+            var pages = await queryExecutor.GetMappedResult<ArticlePage>(query, cancellationToken: cancellationToken);
 
             foreach (var page in pages)
             {
@@ -320,7 +316,7 @@ public class ExampleSearchIndexingStrategy : DefaultLuceneIndexingStrategy
     }
 
     private async Task<T?> GetPage<T>(Guid id, string channelName, string languageName, string contentTypeName)
-        where T : IWebPageFieldsSource, new()
+        where T : IWebPageFieldsSource
     {
         // Same as examples above
         // ...

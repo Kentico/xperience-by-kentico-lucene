@@ -15,6 +15,13 @@ namespace DancingGoat.Models
 
 
         /// <summary>
+        /// AI provenance origin of the teaser image file. The teaser is a linked <see cref="Image"/> item, so its provenance
+        /// is read from that item, not from a field of the article page.
+        /// </summary>
+        public AiProvenanceOrigin TeaserAiProvenanceOrigin { get; init; } = AiProvenanceOrigin.None;
+
+
+        /// <summary>
         /// Gets the AI provenance origin of the given field of the article page.
         /// </summary>
         /// <param name="fieldName">Code name of the article page field.</param>
@@ -46,7 +53,8 @@ namespace DancingGoat.Models
                 articlePage.GetUrl().RelativePath,
                 relatedPageViewModels)
             {
-                WebPage = articlePage
+                WebPage = articlePage,
+                TeaserAiProvenanceOrigin = teaser?.GetAiProvenanceOrigin(nameof(Image.ImageFile)) ?? AiProvenanceOrigin.None
             };
         }
     }

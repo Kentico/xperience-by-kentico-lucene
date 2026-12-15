@@ -47,7 +47,6 @@
                     <div id="shoppingCartTotals" data-cart-totals>
                         <partial name="_ShoppingCartTotals" model="Model" />
                     </div>
-                    <p class="summary-note">@HtmlLocalizer["Shipping & tax calculated at checkout."]</p>
                     <a class="btn btn-solid btn-block" href="@checkoutPageUrl">@HtmlLocalizer["Proceed to checkout"] <span class="arrow">&rarr;</span></a>
                     <p class="visually-hidden" id="qtyAutoUpdateHint">@HtmlLocalizer["Changing the quantity updates your cart."]</p>
                     <p class="visually-hidden" id="cartStatus" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -59,5 +58,6 @@
 
 @section scripts {
     <script src="~/Scripts/promotionCode.js" asp-append-version="true" defer></script>
+    <script src="~/Scripts/freeGiftSection.js" asp-append-version="true" defer></script>
     <script src="~/Scripts/qtyStepper.js" asp-append-version="true" defer></script>
 }
