@@ -120,7 +120,7 @@ public class WriteFailureTests : StorageFixtureBase
         Assert.Multiple(() =>
         {
             Assert.That(instance.Titles(), Is.EqualTo(new[] { "Old" }), "the rebuild without X1 was not published");
-            Assert.That(instance.Logged("INDEX_REBUILD_ABANDONED"), Is.True);
+            Assert.That(instance.Logged("INDEX_REBUILD_FAILED"), Is.True);
         });
 
         await instance.RebuildAndProcess(Item("Y"));

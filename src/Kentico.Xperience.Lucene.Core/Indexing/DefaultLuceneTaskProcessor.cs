@@ -145,6 +145,15 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     {
         MarkIncomplete(items, results);
 
+        // Content events of the run may not have been written to a rebuild in progress either.
+        foreach (string indexName in items.Where(x => !x.IsRebuildItem && !x.IsRebuildEnd).Select(x => x.IndexName).Distinct())
+        {
+            if (indexManager.GetIndex(indexName) is { } index && index.StorageContext.TryGetUnpublishedIndex() is not null)
+            {
+                AbandonLegacyRebuild(index, ReadRebuildId(index));
+            }
+        }
+
         foreach (var (index, rebuildId) in results.PublishedIndices)
         {
             eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_FAILED",
@@ -176,7 +185,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         {
             rebuilds.TryRemove(incompleteId, out _);
             eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_FAILED",
-                $"Processing of rebuild {incompleteId} of index [{index.IndexName}] was canceled before all its items were indexed. The rebuilt index was not published; search keeps the previously published index. Rebuild the index again.");
+                $"Processing of rebuild {incompleteId} of index [{index.IndexName}] was canceled, or a batch of its items could not be written, before all its items were indexed. The rebuilt index was not published; search keeps the previously published index. Rebuild the index again.");
             return;
         }
 
@@ -306,7 +315,11 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             }
             else if (first.IsRebuildItem && first.RebuildId is { } rebuildId)
             {
-                await WriteRebuildItems(index, [.. segment.Where(isCurrent)], LuceneWriteTarget.Rebuild, rebuildId, results, cancellationToken);
+                if (!await WriteRebuildItems(index, [.. segment.Where(isCurrent)], LuceneWriteTarget.Rebuild, rebuildId, results, cancellationToken))
+                {
+                    // A whole batch is missing, not single items: the rebuild must not be published without it.
+                    rebuilds.GetOrAdd(rebuildId, _ => new RebuildProgress()).MarkIncomplete();
+                }
             }
             else if (first.IsRebuildItem)
             {
@@ -318,7 +331,8 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
                 }
                 else
                 {
-                    AbandonLegacyRebuild(index);
+                    // The id read when the batch started: a reset since then started a rebuild that is not affected.
+                    AbandonLegacyRebuild(index, currentRebuildId.Value);
                 }
             }
             else
@@ -394,26 +408,36 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             }
         }
 
+        // Each attempted on its own: a failed delete must not keep the updates from the rebuild in progress.
         try
         {
             results.SuccessfulOperations += await Delete(index, deletes, LuceneWriteTarget.Live, null);
+        }
+        catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
+        {
+            eventLogService.LogException(EVENT_SOURCE, "INDEX_WRITE_FAILED", ex,
+                $"Could not write {deletes.Count} deletes to index [{index.IndexName}].");
+        }
+
+        try
+        {
             results.SuccessfulOperations += await Upsert(index, upserts, LuceneWriteTarget.Live, null, cancellationToken);
         }
         catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
         {
             eventLogService.LogException(EVENT_SOURCE, "INDEX_WRITE_FAILED", ex,
-                $"Could not write {deletes.Count + upserts.Count} content changes to index [{index.IndexName}].");
+                $"Could not write {upserts.Count} content changes to index [{index.IndexName}].");
         }
     }
 
     /// <summary>
     /// Stops the rebuild in progress, whose items carry no id, from being published.
     /// </summary>
-    private void AbandonLegacyRebuild(LuceneIndex index)
+    private void AbandonLegacyRebuild(LuceneIndex index, Guid? rebuildId)
     {
         try
         {
-            LuceneRebuildAbandonment.Abandon(index.StorageContext.IndexStoragePathRoot, ReadRebuildId(index));
+            LuceneRebuildAbandonment.Abandon(index.StorageContext.IndexStoragePathRoot, rebuildId);
         }
         catch (Exception ex)
         {
@@ -515,7 +539,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         if (progress?.IsIncomplete == true)
         {
             eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_FAILED",
-                $"Processing of rebuild {rebuildId} of index [{index.IndexName}] was canceled before all its items were indexed. The rebuilt index was not published; search keeps the previously published index. Rebuild the index again.");
+                $"Processing of rebuild {rebuildId} of index [{index.IndexName}] was canceled, or a batch of its items could not be written, before all its items were indexed. The rebuilt index was not published; search keeps the previously published index. Rebuild the index again.");
             return;
         }
 

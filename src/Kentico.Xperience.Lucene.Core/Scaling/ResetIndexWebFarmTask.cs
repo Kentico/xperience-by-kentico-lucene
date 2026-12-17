@@ -78,21 +78,20 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
                 $"A search over index '{luceneIndex.IndexName}' was still in flight on server {SystemContext.ServerName} when the reset started; its folders may still be locked.");
         }
 
-        // The id first: a rebuild that checks it from now on stops, before the reset replaces its generation.
-        if (RebuildId is { } id)
-        {
-            LuceneRebuildIdFile.Write(root, id);
-            LuceneRebuildAbandonment.Clear(root);
-        }
+        // The id first: a rebuild that checks it from now on stops, before the reset replaces its generation. A reset
+        // from a server that sends no id gets a new id here, so earlier rebuilds and their abandonment don't apply.
+        var id = RebuildId ?? LuceneRebuildIdFile.NewIdAfter(LuceneRebuildIdFile.Read(root));
+        LuceneRebuildIdFile.Write(root, id);
+        LuceneRebuildAbandonment.Clear(root);
 
         try
         {
             luceneIndexService.ResetIndex(luceneIndex);
         }
-        catch when (RebuildId is { } failedId)
+        catch
         {
             // Its replayed items would go to the generation of the previous, unfinished rebuild.
-            LuceneRebuildAbandonment.AbandonAfterFailedReset(root, failedId);
+            LuceneRebuildAbandonment.AbandonAfterFailedReset(root, id);
             throw;
         }
     }

@@ -104,8 +104,8 @@ internal class LuceneQueueWorker : ThreadQueueWorker<LuceneQueueItem, LuceneQueu
 
     /// <summary>
     /// Processes the items with <paramref name="processor"/>. A processor other than the default one gets them
-    /// through <see cref="ForProcessor"/>; the end markers of empty rebuilds, which it does not get, go to the
-    /// default processor, so an empty rebuild is still published.
+    /// through <see cref="ForProcessor"/>; the end-of-rebuild markers, which it does not get, then go to the default
+    /// processor, which publishes each complete rebuild.
     /// </summary>
     internal static async Task<int> Process(IReadOnlyCollection<LuceneQueueItem> items, ILuceneTaskProcessor processor, Func<DefaultLuceneTaskProcessor?> defaultProcessor)
     {
@@ -116,11 +116,10 @@ internal class LuceneQueueWorker : ThreadQueueWorker<LuceneQueueItem, LuceneQueu
 
         int count = await processor.ProcessLuceneTasks(ForProcessor(items, processor), CancellationToken.None);
 
-        // A rebuild without items has nothing but its end marker, so the custom processor never asks for a publish.
-        var emptyRebuildEnds = items.Where(x => x.IsRebuildEnd && x.RebuildId is not null && x.RebuildItemCount == 0).ToList();
-        if (emptyRebuildEnds.Count > 0 && defaultProcessor() is { } fallback)
+        var rebuildEnds = items.Where(x => x.IsRebuildEnd).ToList();
+        if (rebuildEnds.Count > 0 && defaultProcessor() is { } fallback)
         {
-            count += await fallback.ProcessLuceneTasks(emptyRebuildEnds, CancellationToken.None);
+            count += await fallback.ProcessLuceneTasks(rebuildEnds, CancellationToken.None);
         }
 
         return count;
@@ -135,8 +134,8 @@ internal class LuceneQueueWorker : ThreadQueueWorker<LuceneQueueItem, LuceneQueu
 
     /// <summary>
     /// Returns the items as <paramref name="processor"/> expects them. A processor other than the default one gets
-    /// them as before rebuild ids existed: no end-of-rebuild markers (their item is <see langword="null"/>) and no
-    /// rebuild ids, so it, or the default processor it passes them on to, publishes as in 16.0.1.
+    /// no end-of-rebuild markers (their item is <see langword="null"/>). The rebuild ids stay on the items: they are
+    /// internal, so the default processor the items are passed on to still skips the items of a replaced rebuild.
     /// </summary>
     internal static IReadOnlyCollection<LuceneQueueItem> ForProcessor(IReadOnlyCollection<LuceneQueueItem> items, ILuceneTaskProcessor processor)
     {
@@ -145,9 +144,7 @@ internal class LuceneQueueWorker : ThreadQueueWorker<LuceneQueueItem, LuceneQueu
             return items;
         }
 
-        return [.. items
-            .Where(item => !item.IsRebuildEnd)
-            .Select(item => item.RebuildId is null ? item : new LuceneQueueItem(item.ItemToIndex, item.TaskType, item.IndexName))];
+        return [.. items.Where(item => !item.IsRebuildEnd)];
     }
 
 
