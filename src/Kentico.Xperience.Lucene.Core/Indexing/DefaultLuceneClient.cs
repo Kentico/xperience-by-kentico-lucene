@@ -682,10 +682,20 @@ internal class DefaultLuceneClient : ILuceneClient
             return 0;
         }
 
-        var strategy = serviceProvider.GetRequiredStrategy(index);
+        global::Lucene.Net.Facet.FacetsConfig? facetsConfig;
+        try
+        {
+            facetsConfig = serviceProvider.GetRequiredStrategy(index).FacetsConfigFactory();
+        }
+        catch when (target == LuceneWriteTarget.Live)
+        {
+            // The change reaches no generation, so the rebuild in progress must not be published without it.
+            IndexWriteGate.Run(index, () => AbandonRebuild(index));
+            throw;
+        }
 
         // indexing facet requires separate index for toxonomy
-        if (strategy.FacetsConfigFactory() is { } facetsConfig)
+        if (facetsConfig is { } facets)
         {
             return WriteToTargets(index, target, rebuildId, storage => luceneIndexService.UseIndexAndTaxonomyWriter(index, (writer, taxonomyWriter) =>
             {
@@ -694,7 +704,7 @@ internal class DefaultLuceneClient : ILuceneClient
                 {
                     DeleteExisting(writer, document);
 
-                    writer.AddDocument(facetsConfig.Build(taxonomyWriter, document));
+                    writer.AddDocument(facets.Build(taxonomyWriter, document));
                     count++;
 
                     if (count % TAXONOMY_COMMIT_INTERVAL == 0)

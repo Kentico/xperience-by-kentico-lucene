@@ -549,6 +549,19 @@ public class RebuildPipelineTests : StorageFixtureBase
 
 
     [Test]
+    public async Task UpdateThenDeleteOfSameItem_InSameBatch_ItemIsRemoved()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var item = Item("N");
+        queue.Add(LuceneTestInstance.Update(item));
+        queue.Add(LuceneTestInstance.Delete(item));
+        await ProcessQueue();
+
+        Assert.That(Titles(), Is.EqualTo(new[] { "Old" }));
+    }
+
+    [Test]
     public async Task NewerRebuildStartsWhileBatchIsMapped_OlderItemsAreNotWrittenToIt()
     {
         await RebuildAndProcess(Item("Old"));

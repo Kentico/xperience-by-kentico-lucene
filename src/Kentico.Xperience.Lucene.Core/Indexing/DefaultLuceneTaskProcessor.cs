@@ -143,7 +143,16 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     {
         foreach (var index in results.ModifiedIndices)
         {
-            searchCacheInvalidator.Invalidate(index);
+            try
+            {
+                searchCacheInvalidator.Invalidate(index);
+            }
+            catch (Exception ex)
+            {
+                // Indexing goes on: the next invalidation of the index makes the change visible.
+                eventLogService.LogException(EVENT_SOURCE, "INDEX_INVALIDATE_FAILED", ex,
+                    $"Could not refresh the searcher of index [{index.IndexName}].");
+            }
         }
 
         results.ModifiedIndices.Clear();
@@ -420,6 +429,15 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         // Registered before writing: a delete can reach the index even when the upsert after it fails.
         MarkModified(index, results);
 
+        // Deletes are written before updates, so only the last event of each item and language counts: an update
+        // followed by a delete removes the item.
+        events = [.. events
+            .GroupBy(x => (x.ItemToIndex.ItemGuid, x.ItemToIndex.LanguageName))
+            .Select(g => g.Last())];
+
+        // Read before writing: a reset during a failed write must not abandon the new rebuild.
+        var rebuildIdBeforeWrite = luceneClient is DefaultLuceneClient ? null : ReadRebuildId(index);
+
         var deletes = events.Where(x => x.TaskType == LuceneTaskType.DELETE).Select(x => x.ItemToIndex).ToList();
         var upserts = new List<Document>();
 
@@ -450,7 +468,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         {
             eventLogService.LogException(EVENT_SOURCE, "INDEX_WRITE_FAILED", ex,
                 $"Could not write {deletes.Count} deletes to index [{index.IndexName}].");
-            AbandonAfterCustomClientFailure(index);
+            AbandonAfterCustomClientFailure(index, rebuildIdBeforeWrite);
         }
 
         try
@@ -461,7 +479,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         {
             eventLogService.LogException(EVENT_SOURCE, "INDEX_WRITE_FAILED", ex,
                 $"Could not write {upserts.Count} content changes to index [{index.IndexName}].");
-            AbandonAfterCustomClientFailure(index);
+            AbandonAfterCustomClientFailure(index, rebuildIdBeforeWrite);
         }
     }
 
@@ -469,14 +487,26 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     /// After a content change failed in a custom <see cref="ILuceneClient"/>: it may have failed before reaching the
     /// default client, so the rebuild in progress may lack the change. The default client abandons it itself.
     /// </summary>
-    private void AbandonAfterCustomClientFailure(LuceneIndex index)
+    private void AbandonAfterCustomClientFailure(LuceneIndex index, Guid? rebuildId)
     {
-        if (luceneClient is DefaultLuceneClient || index.StorageContext.TryGetUnpublishedIndex() is null)
+        if (luceneClient is DefaultLuceneClient)
         {
             return;
         }
 
-        AbandonLegacyRebuild(index, ReadRebuildId(index));
+        try
+        {
+            if (index.StorageContext.TryGetUnpublishedIndex() is null)
+            {
+                return;
+            }
+        }
+        catch (Exception)
+        {
+            // Unknown whether a rebuild is in progress: abandon it to be safe.
+        }
+
+        AbandonLegacyRebuild(index, rebuildId);
     }
 
     /// <summary>
