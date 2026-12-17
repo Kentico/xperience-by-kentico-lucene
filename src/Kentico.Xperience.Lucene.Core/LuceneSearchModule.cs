@@ -181,14 +181,7 @@ internal class LuceneSearchModule : Module
     {
         try
         {
-            foreach (var index in indexManager.GetAllIndices())
-            {
-                if (LuceneRebuildIdFile.IsRebuildInterrupted(index.StorageContext))
-                {
-                    eventLogService.LogWarning("Kentico.Xperience.Lucene", "INDEX_REBUILD_INTERRUPTED",
-                        $"The last rebuild of index [{index.IndexName}] was not published: the application probably restarted while it ran, or every item failed. Search serves the previously published index. Rebuild the index again.");
-                }
-            }
+            LuceneRebuildIdFile.WarnAboutInterruptedRebuilds(indexManager.GetAllIndices(), eventLogService);
         }
         catch (Exception ex)
         {

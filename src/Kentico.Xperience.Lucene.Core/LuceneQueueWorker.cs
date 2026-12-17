@@ -82,14 +82,23 @@ internal class LuceneQueueWorker : ThreadQueueWorker<LuceneQueueItem, LuceneQueu
             return 0;
         }
 
-        var task = CreateReplayTask(itemList, IsSharedStorage);
+        return ReplayAndProcess(itemList, luceneTaskProcessor, webFarmService, IsSharedStorage).GetAwaiter().GetResult();
+    }
+
+
+    /// <summary>
+    /// Replays the items to the other web farm servers where needed, then processes them on this server.
+    /// </summary>
+    internal static Task<int> ReplayAndProcess(IReadOnlyCollection<LuceneQueueItem> itemList, ILuceneTaskProcessor processor, IWebFarmService webFarmService, Func<string, bool> isSharedStorage)
+    {
+        var task = CreateReplayTask(itemList, isSharedStorage);
         if (task is not null)
         {
             task.CreatorName = webFarmService.ServerName;
             webFarmService.CreateTask(task);
         }
 
-        return luceneTaskProcessor.ProcessLuceneTasks(itemList, CancellationToken.None).GetAwaiter().GetResult();
+        return processor.ProcessLuceneTasks(itemList, CancellationToken.None);
     }
 
 

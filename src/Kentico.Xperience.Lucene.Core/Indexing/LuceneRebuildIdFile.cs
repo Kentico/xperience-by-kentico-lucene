@@ -1,3 +1,5 @@
+using CMS.Core;
+
 using CmsDirectory = CMS.IO.Directory;
 using CmsFile = CMS.IO.File;
 using CmsPath = CMS.IO.Path;
@@ -61,4 +63,20 @@ internal static class LuceneRebuildIdFile
     /// </summary>
     internal static bool IsRebuildInterrupted(IndexStorageContext storageContext) =>
         Exists(storageContext.IndexStoragePathRoot) && storageContext.TryGetUnpublishedIndex() is not null;
+
+
+    /// <summary>
+    /// Logs a warning for each index whose last rebuild was not published. Called at startup.
+    /// </summary>
+    internal static void WarnAboutInterruptedRebuilds(IEnumerable<LuceneIndex> indices, IEventLogService eventLogService)
+    {
+        foreach (var index in indices)
+        {
+            if (IsRebuildInterrupted(index.StorageContext))
+            {
+                eventLogService.LogWarning("Kentico.Xperience.Lucene", "INDEX_REBUILD_INTERRUPTED",
+                    $"The last rebuild of index [{index.IndexName}] was not published: the application probably restarted while it ran, the publish failed, or every item failed. Search serves the previously published index. Rebuild the index again.");
+            }
+        }
+    }
 }

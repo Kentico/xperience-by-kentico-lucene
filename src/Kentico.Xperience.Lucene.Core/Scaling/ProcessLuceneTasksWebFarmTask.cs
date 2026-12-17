@@ -20,9 +20,14 @@ internal class ProcessLuceneTasksWebFarmTask : WebFarmTaskBase
     public List<LuceneRebuildEndDto>? LuceneRebuildEndItems { get; set; }
 
     public ProcessLuceneTasksWebFarmTask()
+        : this(Service.Resolve<IEventLogService>(), Service.Resolve<ILuceneTaskProcessor>())
     {
-        eventLog = Service.Resolve<IEventLogService>();
-        luceneTaskProcessor = Service.Resolve<ILuceneTaskProcessor>();
+    }
+
+    internal ProcessLuceneTasksWebFarmTask(IEventLogService eventLog, ILuceneTaskProcessor luceneTaskProcessor)
+    {
+        this.eventLog = eventLog;
+        this.luceneTaskProcessor = luceneTaskProcessor;
     }
 
     public override void ExecuteTask()

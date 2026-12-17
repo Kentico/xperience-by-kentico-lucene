@@ -23,11 +23,24 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
     public Guid? RebuildId { get; set; }
 
     public ResetIndexWebFarmTask()
+        : this(
+            Service.Resolve<IEventLogService>(),
+            Service.Resolve<ILuceneIndexService>(),
+            Service.Resolve<ILuceneIndexManager>(),
+            Service.Resolve<LuceneIndexSearcherProvider>())
     {
-        eventLog = Service.Resolve<IEventLogService>();
-        luceneIndexService = Service.Resolve<ILuceneIndexService>();
-        luceneIndexManager = Service.Resolve<ILuceneIndexManager>();
-        searcherProvider = Service.Resolve<LuceneIndexSearcherProvider>();
+    }
+
+    internal ResetIndexWebFarmTask(
+        IEventLogService eventLog,
+        ILuceneIndexService luceneIndexService,
+        ILuceneIndexManager luceneIndexManager,
+        LuceneIndexSearcherProvider searcherProvider)
+    {
+        this.eventLog = eventLog;
+        this.luceneIndexService = luceneIndexService;
+        this.luceneIndexManager = luceneIndexManager;
+        this.searcherProvider = searcherProvider;
     }
 
     public override void ExecuteTask()
