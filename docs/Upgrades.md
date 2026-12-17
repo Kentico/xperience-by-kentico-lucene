@@ -1,5 +1,35 @@
 # Upgrades
 
+## 16.0.1 -> 16.0.2
+
+No code changes are needed. Public APIs don't change.
+
+Fixed:
+
+- Search no longer returns empty results during a rebuild or after a failed one. A rebuild keeps the published index until the new one is complete ([#173](https://github.com/Kentico/xperience-by-kentico-lucene/issues/173), [#246](https://github.com/Kentico/xperience-by-kentico-lucene/issues/246)).
+- A rebuild that queues no items now publishes an empty index. A rebuild split over several queue runs is published once, at its end ([#242](https://github.com/Kentico/xperience-by-kentico-lucene/issues/242)).
+- When a rebuild starts while an older one is still queued, the older one stops and isn't published ([#246](https://github.com/Kentico/xperience-by-kentico-lucene/issues/246)).
+- `ILuceneClient.UpsertRecords` and `DeleteRecords` changes are visible in search at once ([#242](https://github.com/Kentico/xperience-by-kentico-lucene/issues/242)).
+- Content updates during a rebuild are no longer lost when the rebuild doesn't finish.
+
+Changed behavior:
+
+- A delete or unpublish event, and a strategy that returns `null` from `MapToLuceneDocumentOrNull`, now remove only that language variant of the item. Before, they removed the item in every language ([#257](https://github.com/Kentico/xperience-by-kentico-lucene/issues/257)). `ILuceneClient.DeleteRecords` still removes every language. A custom `ILuceneClient` implementation still receives `DeleteRecords` calls for queued deletes.
+- An exception thrown by an indexing strategy is logged for that item, and the rest of the batch is indexed. Before, it dropped the whole batch (up to 100 items).
+- A rebuild publishes unless every item failed. If some items fail, the index is published without them and the Event log shows how many. If every item fails, the previous index stays published and an error is logged.
+- Whether index operations are replayed to other web farm servers now follows `StorageHelper.IsSharedStorage` instead of `StorageHelper.IsExternalStorage`. This changes behavior only for an index folder mapped to a file system provider registered as shared (`StorageProvider.CreateFileSystemStorageProvider(isSharedStorage: true)`): operations are no longer replayed, and a search cache invalidation is broadcast instead.
+- Two index generations are kept, so index storage takes roughly twice the space.
+- The Event log shows when a rebuild starts, is published or is replaced by a newer one, and how many of its items failed. At startup, a warning names each index whose last rebuild wasn't published.
+- A horizontally scaled Azure App Service needs the index folder mapped to external storage (recommended) or to a file system provider registered as shared. See [Index Storage](Index-Storage.md#scaled-out-azure-app-service).
+
+Known limits:
+
+- A restart during a rebuild loses that rebuild. Search keeps the previous results; run the rebuild again.
+- An unpublished generation left by such a rebuild stays, and receives content updates, until the next rebuild removes it.
+- A rebuild replaced by a newer one can finish the batch it is processing, so up to one batch of its documents can reach the new rebuild's index. The new rebuild rewrites the same items.
+- Two instances can still write the same shared index folder at the same time for different events.
+- A rebuild still removes documents added only through `ILuceneClient.UpsertRecords`.
+
 ## 16.0.0 -> 16.0.1
 
 No code changes are needed.

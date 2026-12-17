@@ -140,6 +140,45 @@ public class IndexStorageContext
         }
     }
 
+    /// <summary>
+    /// Gets the newest unpublished generation that is newer than the published one (a rebuild in progress or
+    /// an abandoned one), or <see langword="null"/> when there is none.
+    /// </summary>
+    internal IndexStorageModel? TryGetUnpublishedIndex()
+    {
+        var existing = storageStrategy.GetExistingIndices(IndexStoragePathRoot).ToList();
+        int publishedGeneration = existing.Where(x => x.IsPublished).Select(x => x.Generation).DefaultIfEmpty(0).Max();
+
+        return existing
+            .Where(x => !x.IsPublished && x.Generation > publishedGeneration)
+            .MaxBy(x => x.Generation);
+    }
+
+
+    /// <summary>
+    /// Prepares the storage for a rebuild: keeps the newest published generation, so search keeps serving it
+    /// while the rebuild runs, and removes every other generation, including any unpublished one.
+    /// </summary>
+    /// <remarks>
+    /// An unpublished generation is removed even when it is newer than the kept published one. It is a
+    /// rebuild that did not finish, and writing the new rebuild into it would keep documents of items deleted
+    /// since.
+    /// </remarks>
+    internal void RemoveAllButNewestPublished()
+    {
+        var existing = storageStrategy.GetExistingIndices(IndexStoragePathRoot).ToList();
+        var kept = existing.Where(x => x.IsPublished).MaxBy(x => x.Generation);
+
+        foreach (var storage in existing.Where(x => x != kept))
+        {
+            Trace.WriteLine($"G={storage.Generation} P={storage.IsPublished}: remove", $"IndexStorageContext.{nameof(RemoveAllButNewestPublished)}");
+            storageStrategy.ScheduleRemoval(storage);
+        }
+
+        storageStrategy.PerformCleanup(IndexStoragePathRoot);
+    }
+
+
     public void PublishIndex(IndexStorageModel storage) => storageStrategy.PublishIndex(storage);
 
     public void EnforceRetentionPolicy()

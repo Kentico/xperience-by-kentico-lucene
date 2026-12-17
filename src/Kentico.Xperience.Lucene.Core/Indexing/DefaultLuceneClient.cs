@@ -63,6 +63,11 @@ internal class DefaultLuceneClient : ILuceneClient
 
     internal const string CACHEKEY_STATISTICS = "Lucene|ListIndices";
 
+    /// <summary>
+    /// Number of facet documents written between commits of the taxonomy index.
+    /// </summary>
+    private const int TAXONOMY_COMMIT_INTERVAL = 1000;
+
 
     public DefaultLuceneClient(
         ICacheAccessor cacheAccessor,
@@ -160,7 +165,7 @@ internal class DefaultLuceneClient : ILuceneClient
 
     public async Task<bool> DeleteIndex(LuceneIndex luceneIndex)
     {
-        if (!StorageHelper.IsExternalStorage(luceneIndex.StorageContext.IndexStoragePathRoot))
+        if (!StorageHelper.IsSharedStorage(luceneIndex.StorageContext.IndexStoragePathRoot))
         {
             webFarmService.CreateTask(new DeleteIndexWebFarmTask
             {
@@ -188,19 +193,100 @@ internal class DefaultLuceneClient : ILuceneClient
         var index = indexManager.GetIndex(indexName);
         if (index != null)
         {
-            luceneIndexService.UseWriter(index, (writer) =>
+            var booleanQuery = new BooleanQuery();
+            foreach (string guid in itemGuids)
             {
-                var booleanQuery = new BooleanQuery();
-                foreach (string guid in itemGuids)
-                {
-                    var termQuery = new TermQuery(new Term(nameof(IIndexEventItemModel.ItemGuid), guid));
-                    booleanQuery.Add(termQuery, Occur.SHOULD); // Match any of the object IDs
-                }
-                writer.DeleteDocuments(booleanQuery);
-                return "OK";
-            }, index.StorageContext.GetLastGeneration(true));
+                var termQuery = new TermQuery(new Term(nameof(IIndexEventItemModel.ItemGuid), guid));
+                booleanQuery.Add(termQuery, Occur.SHOULD); // Match any of the object IDs
+            }
+
+            DeleteDocuments(index, [booleanQuery], LuceneWriteTarget.Live);
+
+            // Direct calls are not batched by the task processor, so make the change visible right away.
+            searchCacheInvalidator.Invalidate(index);
         }
         return Task.FromResult(0);
+    }
+
+
+    /// <summary>
+    /// Deletes the language variants of items. Used for deletes that come from the queue: a delete or
+    /// unpublish event and a strategy that maps an item to <see langword="null"/> concern one language only.
+    /// Does not invalidate the cached searcher; the task processor does that once per run.
+    /// </summary>
+    /// <remarks>An item without a language name is deleted in every language.</remarks>
+    internal void DeleteLanguageVariants(LuceneIndex index, IEnumerable<IIndexEventItemModel> items, LuceneWriteTarget target)
+    {
+        var queries = items
+            .Select(item => string.IsNullOrEmpty(item.LanguageName)
+                ? (Query)new TermQuery(new Term(nameof(IIndexEventItemModel.ItemGuid), item.ItemGuid.ToString()))
+                : new BooleanQuery
+                {
+                    { new TermQuery(new Term(nameof(IIndexEventItemModel.ItemGuid), item.ItemGuid.ToString())), Occur.MUST },
+                    { new TermQuery(new Term(nameof(IIndexEventItemModel.LanguageName), item.LanguageName)), Occur.MUST }
+                })
+            .ToArray();
+
+        if (queries.Length > 0)
+        {
+            DeleteDocuments(index, queries, target);
+        }
+    }
+
+
+    private void DeleteDocuments(LuceneIndex index, Query[] queries, LuceneWriteTarget target) =>
+        WriteToTargets(index, target, storage => luceneIndexService.UseWriter(index, writer =>
+        {
+            writer.DeleteDocuments(queries);
+            return 0;
+        }, storage));
+
+
+    /// <summary>
+    /// Writes to the generations that <paramref name="target"/> names. For <see cref="LuceneWriteTarget.Live"/>
+    /// the published generation is written first; a failure on the unpublished one after it is logged and
+    /// does not fail the call.
+    /// </summary>
+    private int WriteToTargets(LuceneIndex index, LuceneWriteTarget target, Func<IndexStorageModel, int> write)
+    {
+        var context = index.StorageContext;
+        IndexStorageModel primary;
+        IndexStorageModel? secondary = null;
+
+        if (target == LuceneWriteTarget.Live && context.TryGetPublishedIndex() is { } published)
+        {
+            primary = published;
+            secondary = context.TryGetUnpublishedIndex();
+        }
+        else if (target == LuceneWriteTarget.Rebuild)
+        {
+            primary = context.GetNextOrOpenNextGeneration();
+        }
+        else
+        {
+            // Nothing published yet, or a rebuild item without an id: the newest generation, as before.
+            primary = context.GetLastGeneration(true);
+        }
+
+        int result = write(primary);
+
+        if (secondary is not null)
+        {
+            try
+            {
+                write(secondary);
+            }
+            catch (Exception ex)
+            {
+                log.LogException(
+                    "Kentico.Xperience.Lucene",
+                    "INDEX_WRITE_UNPUBLISHED",
+                    ex,
+                    $"Could not write to the unpublished generation {secondary.Generation} of index [{index.IndexName}]. The published generation was updated.");
+            }
+        }
+
+        return result;
     }
 
     private async Task RebuildInternal(LuceneIndex luceneIndex, CancellationToken? cancellationToken)
@@ -209,34 +295,13 @@ internal class DefaultLuceneClient : ILuceneClient
         // which runs after the reset has already removed the published generation on every server.
         await EnsureIndexLanguagesExist(luceneIndex);
 
-        // Last point to stop without changing anything: the resets below clear the published generation.
+        // Last point to stop without changing anything: the resets below remove the unpublished generation.
         cancellationToken?.ThrowIfCancellationRequested();
 
         // Clear statistics cache so listing displays updated data after rebuild
         cacheAccessor.Remove(CACHEKEY_STATISTICS);
 
-        if (!StorageHelper.IsExternalStorage(luceneIndex.StorageContext.IndexStoragePathRoot))
-        {
-            webFarmService.CreateTask(new ResetIndexWebFarmTask
-            {
-                IndexName = luceneIndex.IndexName,
-                CreatorName = webFarmService.ServerName
-            });
-        }
-
-        // Drop cached searchers *before* the reset and wait for them to close: the reset enforces the
-        // retention policy, which moves the previous generation to .trash, and that rename fails while a
-        // cached reader holds handles inside the folder.
-        if (!searchCacheInvalidator.InvalidateAndWaitForRelease(luceneIndex))
-        {
-            log.LogWarning(
-                "Kentico.Xperience.Lucene",
-                $"{nameof(DefaultLuceneClient)}.{nameof(RebuildInternal)}",
-                $"A search over index [{luceneIndex.IndexName}] was still in flight when the rebuild started; its folders may still be locked."
-            );
-        }
-
-        luceneIndexService.ResetIndex(luceneIndex);
+        var rebuildId = BeginRebuild(luceneIndex);
 
         var contentQueryExecutionOptions = new ContentQueryExecutionOptions
         {
@@ -308,14 +373,77 @@ internal class DefaultLuceneClient : ILuceneClient
             }
         }
 
+        QueueRebuild(luceneIndex, rebuildId, indexedItems);
+    }
+
+
+    /// <summary>
+    /// Starts a rebuild: resets the index on every server that keeps its own copy, and records the new
+    /// rebuild's id in the index's storage folder. Any older rebuild still in the queue stops when it sees the
+    /// new id.
+    /// </summary>
+    internal Guid BeginRebuild(LuceneIndex luceneIndex)
+    {
+        var rebuildId = Guid.NewGuid();
+
+        if (!StorageHelper.IsSharedStorage(luceneIndex.StorageContext.IndexStoragePathRoot))
+        {
+            webFarmService.CreateTask(new ResetIndexWebFarmTask
+            {
+                IndexName = luceneIndex.IndexName,
+                CreatorName = webFarmService.ServerName,
+                RebuildId = rebuildId
+            });
+        }
+
+        // Drop cached searchers before the reset and wait for them to close: the reset moves the older
+        // generations to .trash, and that rename fails while a cached reader holds handles inside a folder.
+        // The newest published generation stays and keeps serving searches.
+        if (!searchCacheInvalidator.InvalidateAndWaitForRelease(luceneIndex))
+        {
+            log.LogWarning(
+                "Kentico.Xperience.Lucene",
+                $"{nameof(DefaultLuceneClient)}.{nameof(BeginRebuild)}",
+                $"A search over index [{luceneIndex.IndexName}] was still in flight when the rebuild started; its folders may still be locked."
+            );
+        }
+
+        luceneIndexService.ResetIndex(luceneIndex);
+        LuceneRebuildIdFile.Write(luceneIndex.StorageContext.IndexStoragePathRoot, rebuildId);
+
+        return rebuildId;
+    }
+
+
+    /// <summary>
+    /// Queues the items of a rebuild, followed by the end-of-rebuild marker that publishes the new generation.
+    /// The marker is queued even when there are no items, so an empty index is published.
+    /// </summary>
+    internal void QueueRebuild(LuceneIndex luceneIndex, Guid rebuildId, IReadOnlyCollection<IIndexEventItemModel> items)
+    {
         log.LogInformation(
             "Kentico.Xperience.Lucene",
             "INDEX_REBUILD",
-            $"Rebuilding index [{luceneIndex.IndexName}]. {indexedItems.Count} web page items queued for re-indexing"
+            $"Rebuilding index [{luceneIndex.IndexName}] (rebuild {rebuildId}). {items.Count} items queued for re-indexing. Search serves the previously published index until the rebuild is published."
         );
 
-        indexedItems.ForEach(item => LuceneQueueWorker.EnqueueLuceneQueueItem(new LuceneQueueItem(item, LuceneTaskType.PUBLISH_INDEX, luceneIndex.IndexName)));
+        foreach (var item in items)
+        {
+            EnqueueItem(new LuceneQueueItem(item, LuceneTaskType.PUBLISH_INDEX, luceneIndex.IndexName) { RebuildId = rebuildId });
+        }
+
+        EnqueueItem(new LuceneQueueItem(null!, LuceneTaskType.PUBLISH_INDEX, luceneIndex.IndexName)
+        {
+            RebuildId = rebuildId,
+            RebuildItemCount = items.Count
+        });
     }
+
+
+    /// <summary>
+    /// Adds an item to the indexing queue. Replaceable in tests.
+    /// </summary>
+    internal Action<LuceneQueueItem> EnqueueItem { get; set; } = LuceneQueueWorker.EnqueueLuceneQueueItem;
 
     private async Task<IndexEventWebPageItemModel> MapToEventItem(IWebPageContentQueryDataContainer content, string websiteChannelName)
     {
@@ -361,94 +489,91 @@ internal class DefaultLuceneClient : ILuceneClient
     private Task<int> UpsertRecordsInternal(IEnumerable<Document> documents, string indexName)
     {
         var index = indexManager.GetIndex(indexName);
-        if (index != null)
+        if (index == null)
         {
-            var strategy = serviceProvider.GetRequiredStrategy(index);
-            // indexing facet requires separate index for toxonomy
-            if (strategy.FacetsConfigFactory() is { } facetsConfig)
-            {
-                int result = luceneIndexService.UseIndexAndTaxonomyWriter(index, (writer, taxonomyWriter) =>
-                {
-                    int count = 0;
-                    foreach (var document in documents)
-                    {
-                        // for now all changes are creates, update to be done later
-                        // delete old document, there is no upsert nor update in Lucene
-
-                        string? id = document.Get(nameof(IIndexEventItemModel.ItemGuid));
-                        string? language = document.Get(nameof(IIndexEventItemModel.LanguageName));
-                        if (id is not null && language is not null)
-                        {
-                            // for now all changes are creates, update to be done later
-                            // delete old document, there is no upsert nor update in Lucene
-                            var multiTermQuery = new BooleanQuery
-                            {
-                                { new TermQuery(new Term(nameof(IIndexEventItemModel.ItemGuid), id)), Occur.MUST },
-                                { new TermQuery(new Term(nameof(IIndexEventItemModel.LanguageName), language)), Occur.MUST }
-                            };
-
-                            writer.DeleteDocuments(multiTermQuery);
-                        }
-
-                        // add new one
-#pragma warning disable S2589 // Boolean expressions should not be gratuitous
-                        if (document is not null)
-                        {
-                            writer.AddDocument(facetsConfig.Build(taxonomyWriter, document));
-                            count++;
-                        }
-#pragma warning restore S2589 // Boolean expressions should not be gratuitous
-#pragma warning disable S2583 // Conditionally executed code should be reachable
-                        if (count % 1000 == 0)
-                        {
-                            taxonomyWriter.Commit();
-                        }
-#pragma warning restore S2583 // Conditionally executed code should be reachable
-                    }
-                    taxonomyWriter.Commit();
-
-                    return count;
-                }, index.StorageContext.GetLastGeneration(true));
-
-                return Task.FromResult(result);
-            }
-            else // no facets, only index writer opened
-            {
-                int result = luceneIndexService.UseWriter(index, (writer) =>
-                {
-                    int count = 0;
-                    foreach (var document in documents)
-                    {
-                        string? id = document.Get(nameof(IIndexEventItemModel.ItemGuid));
-                        string? language = document.Get(nameof(IIndexEventItemModel.LanguageName));
-                        if (id is not null && language is not null)
-                        {
-                            // for now all changes are creates, update to be done later
-                            // delete old document, there is no upsert nor update in Lucene
-                            var multiTermQuery = new BooleanQuery
-                            {
-                                { new TermQuery(new Term(nameof(IIndexEventItemModel.ItemGuid), id)), Occur.MUST },
-                                { new TermQuery(new Term(nameof(IIndexEventItemModel.LanguageName), language)), Occur.MUST }
-                            };
-
-                            writer.DeleteDocuments(multiTermQuery);
-                        }
-                        // add new one
-#pragma warning disable S2589 // Boolean expressions should not be gratuitous
-                        if (document is not null)
-                        {
-                            writer.AddDocument(document);
-                            count++;
-                        }
-#pragma warning restore S2589 // Boolean expressions should not be gratuitous
-                    }
-                    return count;
-                }, index.StorageContext.GetLastGeneration(true));
-
-                return Task.FromResult(result);
-            }
+            return Task.FromResult(0);
         }
-        return Task.FromResult(0);
+
+        int result = UpsertDocuments(index, documents, LuceneWriteTarget.Live);
+
+        // Direct calls are not batched by the task processor, so make the change visible right away.
+        searchCacheInvalidator.Invalidate(index);
+
+        return Task.FromResult(result);
+    }
+
+
+    /// <summary>
+    /// Replaces the documents (matched by item GUID and language) in the generations that
+    /// <paramref name="target"/> names. Does not invalidate the cached searcher; the task processor does that
+    /// once per run.
+    /// </summary>
+    internal int UpsertDocuments(LuceneIndex index, IEnumerable<Document> documents, LuceneWriteTarget target)
+    {
+        // Enumerated once per generation written.
+        var documentList = documents.ToList();
+        if (documentList.Count == 0)
+        {
+            return 0;
+        }
+
+        var strategy = serviceProvider.GetRequiredStrategy(index);
+
+        // indexing facet requires separate index for toxonomy
+        if (strategy.FacetsConfigFactory() is { } facetsConfig)
+        {
+            return WriteToTargets(index, target, storage => luceneIndexService.UseIndexAndTaxonomyWriter(index, (writer, taxonomyWriter) =>
+            {
+                int count = 0;
+                foreach (var document in documentList)
+                {
+                    DeleteExisting(writer, document);
+
+                    writer.AddDocument(facetsConfig.Build(taxonomyWriter, document));
+                    count++;
+
+                    if (count % TAXONOMY_COMMIT_INTERVAL == 0)
+                    {
+                        taxonomyWriter.Commit();
+                    }
+                }
+                taxonomyWriter.Commit();
+
+                return count;
+            }, storage));
+        }
+
+        // no facets, only index writer opened
+        return WriteToTargets(index, target, storage => luceneIndexService.UseWriter(index, writer =>
+        {
+            int count = 0;
+            foreach (var document in documentList)
+            {
+                DeleteExisting(writer, document);
+
+                writer.AddDocument(document);
+                count++;
+            }
+            return count;
+        }, storage));
+    }
+
+
+    /// <summary>
+    /// Deletes the indexed copy of the document's item and language: Lucene has no upsert.
+    /// </summary>
+    private static void DeleteExisting(IndexWriter writer, Document document)
+    {
+        string? id = document.Get(nameof(IIndexEventItemModel.ItemGuid));
+        string? language = document.Get(nameof(IIndexEventItemModel.LanguageName));
+        if (id is not null && language is not null)
+        {
+            writer.DeleteDocuments(new BooleanQuery
+            {
+                { new TermQuery(new Term(nameof(IIndexEventItemModel.ItemGuid), id)), Occur.MUST },
+                { new TermQuery(new Term(nameof(IIndexEventItemModel.LanguageName), language)), Occur.MUST }
+            });
+        }
     }
 
     private async Task EnsureIndexLanguagesExist(LuceneIndex luceneIndex)

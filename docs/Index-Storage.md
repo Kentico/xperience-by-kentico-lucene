@@ -17,7 +17,7 @@ When external storage is configured:
 
 - Index data **persists across deployments and instance restarts**.
 - All application instances **share the same index files** — no duplication.
-- Index operations are **not replicated** with web farm tasks (the system detects external storage). Only a small invalidation task is sent so other instances reopen the changed index. See [Auto-Scaling](Auto-Scaling.md).
+- Index operations are **not replicated** with web farm tasks (the integration checks `StorageHelper.IsSharedStorage` for the index folder). Only a small invalidation task is sent so other instances reopen the changed index. See [Auto-Scaling](Auto-Scaling.md).
 - There is **no need for reindexing** after deployment.
 
 ### Using Automatic Storage Path Mapping
@@ -170,4 +170,33 @@ When no external storage is configured, indexes are stored on the local file sys
 Limitations of local storage:
 
 - **Index data is lost on deployment or restart** in environments without persistent disk storage (e.g., [Kentico Xperience SaaS](https://docs.kentico.com/x/saas_overview_xp)).
-- **Each instance maintains its own copy** of the index in multi-instance deployments, requiring web farm synchronization.
+- **Separate servers each keep their own copy** of the index, and web farm tasks replay every index operation to each server. This works only when every instance has its own disk.
+- **Instances that share one file system**, such as a horizontally scaled Azure App Service, must not use the default mapping: every instance would write the same index folder and also replay the other instances' operations. See [Scaled-out Azure App Service](#scaled-out-azure-app-service).
+
+### Scaled-out Azure App Service
+
+The instances of a horizontally scaled Azure App Service share one file system. Map the index folder in one of these ways before you scale out:
+
+- **External storage (recommended):** Azure Blob Storage or Amazon S3, as described in [External Storage](#external-storage-recommended).
+- **Shared file system folder:** map the index folder to a file system storage provider registered as shared. Index operations are then not replayed: the instance that processes them writes the shared folder once, and the other instances reopen the changed index, as for external storage.
+
+```csharp
+using CMS.IO;
+using Kentico.Xperience.Lucene.Core.Store;
+
+StorageHelper.MapStoragePath(
+    $"~/{LuceneStorageConstants.LUCENE_INDEX_PATH}/",
+    StorageProvider.CreateFileSystemStorageProvider(isSharedStorage: true));
+```
+
+Servers that each have their own disk can share the index through a network share in the same way. Their default mapping uses each server's own disk, so the mapping must also point the index folder at the share: set the provider's `CustomRootPath` to the share's path. See [custom file system providers](https://docs.kentico.com/x/5ofWCQ).
+
+The library's tests cover a shared file system folder, but its end-to-end tests don't run on a scaled-out Azure App Service. External storage remains the recommended setup for App Service deployments.
+
+## Disk Space and Generations
+
+Each index is stored as generations: folders named `i-g<generation>-p_<published>` (and `_taxonomy` folders for facets). Search reads the newest published generation.
+
+A rebuild keeps the published generation, so search keeps returning the previous results while the rebuild runs. It removes every other generation, writes the new one, and publishes it when all its items are processed. Content updates during a rebuild go to both the published and the new generation.
+
+Because two generations are kept, **index storage takes roughly twice the size of one index**. The index folder also holds a small `rebuild-id.txt` file with the id of the newest rebuild. Don't delete it while a rebuild runs.
