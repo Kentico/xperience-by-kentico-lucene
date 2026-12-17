@@ -549,6 +549,19 @@ public class RebuildPipelineTests : StorageFixtureBase
 
 
     [Test]
+    public async Task UpdateThenDeleteOfAllLanguages_InSameBatch_ItemIsRemoved()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var item = Item("N");
+        queue.Add(LuceneTestInstance.Update(item));
+        queue.Add(LuceneTestInstance.Delete(Item("N", string.Empty, item.ItemGuid)));
+        await ProcessQueue();
+
+        Assert.That(Titles(), Is.EqualTo(new[] { "Old" }));
+    }
+
+    [Test]
     public async Task DeleteThenFailingUpdateOfSameItem_InSameBatch_ItemIsRemoved()
     {
         var item = Item("N");

@@ -387,6 +387,24 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     }
 
     /// <summary>
+    /// Records the change of an item. A delete without a language removes every language of the item, so it
+    /// replaces the earlier changes of each language.
+    /// </summary>
+    private static void SetChange(Dictionary<(Guid, string), (IIndexEventItemModel Item, Document? Document)> changes,
+        (Guid ItemGuid, string LanguageName) key, IIndexEventItemModel item, Document? document)
+    {
+        if (document is null && string.IsNullOrEmpty(key.LanguageName))
+        {
+            foreach (var other in changes.Keys.Where(k => k.Item1 == key.ItemGuid).ToList())
+            {
+                changes.Remove(other);
+            }
+        }
+
+        changes[key] = (item, document);
+    }
+
+    /// <summary>
     /// Writes content events (updates and deletes) to the published generation and to the unpublished
     /// generation of a rebuild in progress. A write failure is logged; the rest of the batch is still processed.
     /// </summary>
@@ -407,7 +425,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
 
             if (queueItem.TaskType == LuceneTaskType.DELETE)
             {
-                changes[key] = (queueItem.ItemToIndex, null);
+                SetChange(changes, key, queueItem.ItemToIndex, null);
                 continue;
             }
 
@@ -415,7 +433,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             if (succeeded)
             {
                 // A document of null removes the item, as a delete does.
-                changes[key] = (queueItem.ItemToIndex, document);
+                SetChange(changes, key, queueItem.ItemToIndex, document);
             }
         }
 
