@@ -77,6 +77,10 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         foreach (var batch in batches)
         {
             await ProcessLuceneBatch(batch, batchResults, cancellationToken);
+
+            // Content changes become visible after their batch, not after the whole run, which can be long when it
+            // also writes many rebuild items.
+            InvalidateModified(batchResults);
         }
 
         foreach (var (index, rebuildId) in batchResults.PublishedIndices)
@@ -95,14 +99,23 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             }
         }
 
-        // Drop the cached searcher for every index that changed (in-place upserts/deletes from page
-        // publishes as well as newly published generations) so subsequent searches read the new commit.
-        foreach (var index in batchResults.ModifiedIndices)
+        // Newly published generations.
+        InvalidateModified(batchResults);
+
+        return batchResults.SuccessfulOperations;
+    }
+
+    /// <summary>
+    /// Drops the cached searcher of every index changed since the last call, so searches read the new commit.
+    /// </summary>
+    private void InvalidateModified(LuceneBatchResult results)
+    {
+        foreach (var index in results.ModifiedIndices)
         {
             searchCacheInvalidator.Invalidate(index);
         }
 
-        return batchResults.SuccessfulOperations;
+        results.ModifiedIndices.Clear();
     }
 
     private void Publish(LuceneIndex index, Guid? rebuildId, LuceneBatchResult results)

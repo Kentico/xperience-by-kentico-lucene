@@ -1,5 +1,6 @@
 using CMS.Core;
 
+using Kentico.Xperience.Lucene.Core;
 using Kentico.Xperience.Lucene.Core.Indexing;
 using Kentico.Xperience.Lucene.Core.Search;
 
@@ -667,6 +668,27 @@ public class RebuildPipelineTests : StorageFixtureBase
         {
             Assert.That(workerError, Is.Null);
             Assert.That(Titles(), Is.EqualTo(new[] { "W2", "X" }), "W1 was written before the rebuild and is not in it");
+        });
+    }
+
+
+    [Test]
+    public async Task ProcessorDecorator_ReceivesNoEndMarkers_AndRebuildIsPublished()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        StartRebuild(Item("New"));
+        var items = queue.ToList();
+        queue.Clear();
+
+        var decorator = new RecordingProcessor(processor);
+        await LuceneQueueWorker.ReplayAndProcess(items, decorator, instance.WebFarmService, _ => false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(decorator.Received, Has.Count.EqualTo(1));
+            Assert.That(decorator.Received.All(x => x.ItemToIndex is not null), Is.True, "no end-of-rebuild markers");
+            Assert.That(Titles(), Is.EqualTo(new[] { "New" }), "published as in 16.0.1, by any run with a rebuild item");
         });
     }
 

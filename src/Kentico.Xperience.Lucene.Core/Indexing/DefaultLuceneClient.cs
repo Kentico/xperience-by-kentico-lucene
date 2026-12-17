@@ -473,8 +473,9 @@ internal class DefaultLuceneClient : ILuceneClient
                 );
             }
 
-            luceneIndexService.ResetIndex(luceneIndex);
+            // The id first: a rebuild that checks it from now on stops, before the reset replaces its generation.
             LuceneRebuildIdFile.Write(luceneIndex.StorageContext.IndexStoragePathRoot, rebuildId);
+            luceneIndexService.ResetIndex(luceneIndex);
         });
 
         return rebuildId;

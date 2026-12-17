@@ -35,7 +35,7 @@ internal class ProcessLuceneTasksWebFarmTask : WebFarmTaskBase
         string message = $"Server {SystemContext.ServerName} is processing a Process Lucene Tasks task from creator {CreatorName}";
         eventLog.LogInformation("Lucene Process Lucene Tasks Task", "Execute", message);
 
-        luceneTaskProcessor.ProcessLuceneTasks(ToQueueItems(), CancellationToken.None).GetAwaiter().GetResult();
+        luceneTaskProcessor.ProcessLuceneTasks(LuceneQueueWorker.ForProcessor(ToQueueItems(), luceneTaskProcessor), CancellationToken.None).GetAwaiter().GetResult();
     }
 
     internal List<LuceneQueueItem> ToQueueItems()

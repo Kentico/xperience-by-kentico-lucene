@@ -98,7 +98,25 @@ internal class LuceneQueueWorker : ThreadQueueWorker<LuceneQueueItem, LuceneQueu
             webFarmService.CreateTask(task);
         }
 
-        return processor.ProcessLuceneTasks(itemList, CancellationToken.None);
+        return processor.ProcessLuceneTasks(ForProcessor(itemList, processor), CancellationToken.None);
+    }
+
+
+    /// <summary>
+    /// Returns the items as <paramref name="processor"/> expects them. A processor other than the default one gets
+    /// them as before rebuild ids existed: no end-of-rebuild markers (their item is <see langword="null"/>) and no
+    /// rebuild ids, so it, or the default processor it passes them on to, publishes as in 16.0.1.
+    /// </summary>
+    internal static IReadOnlyCollection<LuceneQueueItem> ForProcessor(IReadOnlyCollection<LuceneQueueItem> items, ILuceneTaskProcessor processor)
+    {
+        if (processor is DefaultLuceneTaskProcessor)
+        {
+            return items;
+        }
+
+        return [.. items
+            .Where(item => !item.IsRebuildEnd)
+            .Select(item => item.RebuildId is null ? item : new LuceneQueueItem(item.ItemToIndex, item.TaskType, item.IndexName))];
     }
 
 

@@ -436,3 +436,20 @@ internal sealed class ForwardingClient(ILuceneClient inner) : ILuceneClient
 
     public Task Rebuild(string indexName, CancellationToken? cancellationToken) => inner.Rebuild(indexName, cancellationToken);
 }
+
+
+/// <summary>
+/// A task processor that records the items it receives and passes them on to another processor, as a decorator
+/// registered in place of the default processor does.
+/// </summary>
+internal sealed class RecordingProcessor(ILuceneTaskProcessor inner) : ILuceneTaskProcessor
+{
+    public List<LuceneQueueItem> Received { get; } = [];
+
+    public Task<int> ProcessLuceneTasks(IEnumerable<LuceneQueueItem> queueItems, CancellationToken cancellationToken, int maximumBatchSize = 100)
+    {
+        var items = queueItems.ToList();
+        Received.AddRange(items);
+        return inner.ProcessLuceneTasks(items, cancellationToken, maximumBatchSize);
+    }
+}

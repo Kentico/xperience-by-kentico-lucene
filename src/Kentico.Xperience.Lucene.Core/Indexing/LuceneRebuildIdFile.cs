@@ -99,7 +99,7 @@ internal static class LuceneRebuildIdFile
             if (IsRebuildInterrupted(index.StorageContext))
             {
                 eventLogService.LogWarning("Kentico.Xperience.Lucene", "INDEX_REBUILD_INTERRUPTED",
-                    $"The last rebuild of index [{index.IndexName}] was not published: the application probably restarted while it ran, the publish failed, or every item failed. Search serves the previously published index. Rebuild the index again.");
+                    $"The last rebuild of index [{index.IndexName}] is not published yet. Search serves the previously published index. The rebuild may still be running on another instance or waiting for queued items; if not, the application restarted while it ran, its publish failed, or it was stopped. Check the Event log for its progress before you rebuild the index again.");
             }
         }
     }
