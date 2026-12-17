@@ -463,13 +463,22 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     }
 
     /// <summary>
-    /// Stops rebuild <paramref name="rebuildId"/> from being published.
+    /// Stops rebuild <paramref name="rebuildId"/> from being published. A superseded rebuild is never published, so
+    /// it is not recorded: that would replace the abandonment of the newer rebuild.
     /// </summary>
     private void Abandon(LuceneIndex index, Guid rebuildId)
     {
         try
         {
-            LuceneRebuildAbandonment.Abandon(index.StorageContext.IndexStoragePathRoot, rebuildId);
+            IndexWriteGate.Run(index, () =>
+            {
+                if (LuceneRebuildIdFile.Read(index.StorageContext.IndexStoragePathRoot) is { } current && current != rebuildId)
+                {
+                    return;
+                }
+
+                LuceneRebuildAbandonment.Abandon(index.StorageContext.IndexStoragePathRoot, rebuildId);
+            });
         }
         catch (Exception ex)
         {

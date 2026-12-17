@@ -656,6 +656,26 @@ public class RebuildPipelineTests : StorageFixtureBase
 
 
     [Test]
+    public async Task SupersededRebuildCanceled_NewerAbandonedRebuildStaysAbandoned()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        StartRebuild(Item("A1"), Item("A2"));
+        var olderItems = queue.Take(2).ToList();
+        queue.Clear();
+
+        var newer = StartRebuild(Item("B1"));
+        LuceneRebuildAbandonment.Abandon(indexRoot, newer);
+
+        // Its items are left unprocessed: the older rebuild is stopped.
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        await Assert.ThatAsync(() => processor.ProcessLuceneTasks(olderItems, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+
+        Assert.That(LuceneRebuildAbandonment.IsAbandoned(indexRoot, newer), Is.True);
+    }
+
+    [Test]
     public async Task ProcessingCanceledDuringRebuild_Throws_AndRebuildIsNotPublished()
     {
         await RebuildAndProcess(Item("Old"));
