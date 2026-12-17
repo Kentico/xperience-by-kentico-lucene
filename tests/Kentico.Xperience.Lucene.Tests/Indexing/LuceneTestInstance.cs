@@ -464,3 +464,13 @@ internal sealed class RecordingProcessor(ILuceneTaskProcessor inner) : ILuceneTa
         return inner.ProcessLuceneTasks(items, cancellationToken, maximumBatchSize);
     }
 }
+
+
+/// <summary>
+/// A task processor that handles the items itself and passes none on to the default processor.
+/// </summary>
+internal sealed class StandaloneProcessor : ILuceneTaskProcessor
+{
+    public Task<int> ProcessLuceneTasks(IEnumerable<LuceneQueueItem> queueItems, CancellationToken cancellationToken, int maximumBatchSize = 100) =>
+        Task.FromResult(0);
+}

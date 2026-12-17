@@ -549,6 +549,43 @@ public class RebuildPipelineTests : StorageFixtureBase
 
 
     [Test]
+    public async Task DeleteThenFailingUpdateOfSameItem_InSameBatch_ItemIsRemoved()
+    {
+        var item = Item("N");
+        await RebuildAndProcess(Item("Old"), item);
+
+        strategy.OnMap = mapped =>
+        {
+            if (mapped.Name == "N")
+            {
+                throw new InvalidOperationException("Mapping fails.");
+            }
+        };
+        queue.Add(LuceneTestInstance.Delete(item));
+        queue.Add(LuceneTestInstance.Update(item));
+        await ProcessQueue();
+        strategy.OnMap = null;
+
+        Assert.That(Titles(), Is.EqualTo(new[] { "Old" }));
+    }
+
+
+    [Test]
+    public async Task StandaloneProcessor_RebuildIsNotPublishedByDefaultProcessor()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var rebuildId = StartRebuild(Item("New"));
+        await instance.ProcessQueueWith(new StandaloneProcessor());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Titles(), Is.EqualTo(new[] { "Old" }), "the empty rebuilt generation was not published");
+            Assert.That(instance.Logged("INDEX_REBUILD_FAILED", rebuildId.ToString()), Is.True);
+        });
+    }
+
+    [Test]
     public async Task UpdateThenDeleteOfSameItem_InSameBatch_ItemIsRemoved()
     {
         await RebuildAndProcess(Item("Old"));

@@ -435,35 +435,34 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         // Registered before writing: a delete can reach the index even when the upsert after it fails.
         MarkModified(index, results);
 
-        // Deletes are written before updates, so only the last event of each item and language counts: an update
-        // followed by a delete removes the item.
-        events = [.. events
-            .GroupBy(x => (x.ItemToIndex.ItemGuid, x.ItemToIndex.LanguageName))
-            .Select(g => g.Last())];
-
         // Read before writing: a reset during a failed write must not abandon the new rebuild.
         var rebuildIdBeforeWrite = luceneClient is DefaultLuceneClient ? null : ReadRebuildId(index);
 
-        var deletes = events.Where(x => x.TaskType == LuceneTaskType.DELETE).Select(x => x.ItemToIndex).ToList();
-        var upserts = new List<Document>();
+        // Deletes are written before updates, so only one change per item and language is written: the last one in
+        // queue order whose document could be built. An update followed by a delete removes the item; a delete
+        // followed by an update that fails still removes it.
+        var changes = new Dictionary<(Guid, string), (IIndexEventItemModel Item, Document? Document)>();
 
-        foreach (var queueItem in events.Where(x => x.TaskType == LuceneTaskType.UPDATE))
+        foreach (var queueItem in events)
         {
-            var (succeeded, document) = await TryGetDocument(queueItem, cancellationToken);
-            if (!succeeded)
+            var key = (queueItem.ItemToIndex.ItemGuid, queueItem.ItemToIndex.LanguageName);
+
+            if (queueItem.TaskType == LuceneTaskType.DELETE)
             {
+                changes[key] = (queueItem.ItemToIndex, null);
                 continue;
             }
 
-            if (document is not null)
+            var (succeeded, document) = await TryGetDocument(queueItem, cancellationToken);
+            if (succeeded)
             {
-                upserts.Add(document);
-            }
-            else
-            {
-                deletes.Add(queueItem.ItemToIndex);
+                // A document of null removes the item, as a delete does.
+                changes[key] = (queueItem.ItemToIndex, document);
             }
         }
+
+        var deletes = changes.Values.Where(x => x.Document is null).Select(x => x.Item).ToList();
+        var upserts = changes.Values.Where(x => x.Document is not null).Select(x => x.Document!).ToList();
 
         // Each attempted on its own: a failed delete must not keep the updates from the rebuild in progress.
         try
@@ -544,6 +543,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         }
 
         var progress = rebuildId is { } id ? rebuilds.GetOrAdd(id, _ => new RebuildProgress()) : null;
+        progress?.AddProcessed(rebuildItems.Count);
 
         var deletes = new List<IIndexEventItemModel>();
         var upserts = new List<Document>();
@@ -625,6 +625,14 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         {
             eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_FAILED",
                 $"Processing of rebuild {rebuildId} of index [{index.IndexName}] was canceled, or a batch of its items could not be written, before all its items were indexed. The rebuilt index was not published; search keeps the previously published index. Rebuild the index again.");
+            return;
+        }
+
+        if (end.RebuildItemCount > 0 && (progress?.Processed ?? 0) == 0)
+        {
+            // For example a custom ILuceneTaskProcessor that indexes the items itself, without passing them on.
+            eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_FAILED",
+                $"None of the {end.RebuildItemCount} items of rebuild {rebuildId} of index [{index.IndexName}] reached the default task processor. The rebuilt index was not published; search keeps the previously published index.");
             return;
         }
 
@@ -820,7 +828,14 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         private int superseded;
         private int incomplete;
 
+        private int processed;
+
         internal int Failed => Volatile.Read(ref failed);
+
+        /// <summary>The items of the rebuild this processor handled, including the failed ones.</summary>
+        internal int Processed => Volatile.Read(ref processed);
+
+        internal void AddProcessed(int count) => Interlocked.Add(ref processed, count);
 
         /// <summary>Some items were not processed, because processing was canceled.</summary>
         internal bool IsIncomplete => Volatile.Read(ref incomplete) == 1;
