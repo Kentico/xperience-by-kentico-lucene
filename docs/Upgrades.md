@@ -17,6 +17,7 @@ Changed behavior:
 - A delete or unpublish event, and a strategy that returns `null` from `MapToLuceneDocumentOrNull`, now remove only that language variant of the item. Before, they removed the item in every language ([#257](https://github.com/Kentico/xperience-by-kentico-lucene/issues/257)). `ILuceneClient.DeleteRecords` still removes every language. A custom `ILuceneClient` implementation still receives `DeleteRecords` calls for queued deletes.
 - An exception thrown by an indexing strategy is logged for that item, and the rest of the batch is indexed. Before, it dropped the whole batch (up to 100 items).
 - A rebuild publishes unless every item failed. If some items fail, the index is published without them and the Event log shows how many. If every item fails, the previous index stays published and an error is logged.
+- A rebuild isn't published when a content change during it could not be written to the rebuilt index, or when processing was canceled before all its items were indexed. The previous index stays published and an error is logged; rebuild the index again.
 - Whether index operations are replayed to other web farm servers now follows `StorageHelper.IsSharedStorage` instead of `StorageHelper.IsExternalStorage`. This changes behavior only for an index folder mapped to a file system provider registered as shared (`StorageProvider.CreateFileSystemStorageProvider(isSharedStorage: true)`): operations are no longer replayed, and a search cache invalidation is broadcast instead.
 - Two index generations are kept, so index storage takes roughly twice the space.
 - The Event log shows when a rebuild starts, is published or is replaced by a newer one, and how many of its items failed. At startup, a warning names each index whose last rebuild wasn't published.
@@ -26,7 +27,7 @@ Known limits:
 
 - A restart during a rebuild loses that rebuild. Search keeps the previous results; run the rebuild again.
 - An unpublished generation left by such a rebuild stays, and receives content updates, until the next rebuild removes it.
-- A rebuild replaced by a newer one can finish the batch it is processing, so up to one batch of its documents can reach the new rebuild's index. The new rebuild rewrites the same items.
+- With storage shared by several instances, a rebuild replaced by a newer one on another instance can still write the batch it is processing to the new rebuild's index. The new rebuild rewrites the same items.
 - Two instances can still write the same shared index folder at the same time for different events.
 - A rebuild still removes documents added only through `ILuceneClient.UpsertRecords`.
 

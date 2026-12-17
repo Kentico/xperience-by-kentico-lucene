@@ -4,7 +4,7 @@ This integration supports Xperience's [Auto-scaling support](https://docs.kentic
 
 ## Local File System Storage
 
-When indexes are stored on the **local file system** of separate servers, each server keeps its own copy of the index. The integration uses Xperience web farm tasks to replicate index operations (rebuild, delete, content updates) to all servers, and each server writes its own copy.
+When indexes are stored on the **local file system** of separate servers, each server keeps its own copy of the index. The integration uses Xperience web farm tasks to replicate index operations (rebuild, delete, content updates) to all servers, and each server writes its own copy. When servers start rebuilds at about the same time, every server keeps the one that started last.
 
 A **horizontally scaled Azure App Service** is different: its instances share one file system, so they all use the same index folder. Before you scale out, map the index folder to external storage (recommended), or to a file system provider registered as shared (see below). Without either, every instance writes the same index folder and also replays the other instances' operations. See [Index Storage](Index-Storage.md#scaled-out-azure-app-service).
 
