@@ -81,34 +81,10 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
 
         foreach (var (index, rebuildId) in batchResults.PublishedIndices)
         {
-            // A newer rebuild may have started while this run was busy.
-            if (rebuildId is { } id && IsSuperseded(index, id))
-            {
-                LogSuperseded(index, id);
-                rebuilds.TryRemove(id, out _);
-                continue;
-            }
-
-            // A publish changes the published generation, so it always needs invalidating.
-            batchResults.ModifiedIndices.Add(index);
-
             try
             {
-                var storage = index.StorageContext.GetNextOrOpenNextGeneration();
-
-                // Publishing renames the generation folders, which fails while a cached reader holds handles
-                // inside them, so release them first and wait for in-flight searches to let go. The post-loop
-                // invalidation below still runs - it is what makes the newly published generation visible.
-                if (!searchCacheInvalidator.InvalidateAndWaitForRelease(index))
-                {
-                    eventLogService.LogWarning(nameof(DefaultLuceneTaskProcessor), nameof(ProcessLuceneTasks),
-                        $"A search over index '{index.IndexName}' was still in flight when publishing started; its folders may still be locked.");
-                }
-
-                index.StorageContext.PublishIndex(storage);
-
-                eventLogService.LogInformation(EVENT_SOURCE, "INDEX_PUBLISH",
-                    $"Published generation {storage.Generation} of index [{index.IndexName}]{FormatRebuild(rebuildId)}.");
+                // No reset or write of this process can run between the rebuild id check and the publish.
+                IndexWriteGate.Run(index, () => Publish(index, rebuildId, batchResults));
             }
             catch (Exception ex)
             {
@@ -129,6 +105,36 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         return batchResults.SuccessfulOperations;
     }
 
+    private void Publish(LuceneIndex index, Guid? rebuildId, LuceneBatchResult results)
+    {
+        // A newer rebuild may have started while this run was busy.
+        if (rebuildId is { } id && IsSuperseded(index, id))
+        {
+            LogSuperseded(index, id);
+            rebuilds.TryRemove(id, out _);
+            return;
+        }
+
+        // A publish changes the published generation, so it always needs invalidating.
+        MarkModified(index, results);
+
+        var storage = index.StorageContext.GetNextOrOpenNextGeneration();
+
+        // Publishing renames the generation folders, which fails while a cached reader holds handles
+        // inside them, so release them first and wait for in-flight searches to let go. The post-loop
+        // invalidation still runs - it is what makes the newly published generation visible.
+        if (!searchCacheInvalidator.InvalidateAndWaitForRelease(index))
+        {
+            eventLogService.LogWarning(nameof(DefaultLuceneTaskProcessor), nameof(ProcessLuceneTasks),
+                $"A search over index '{index.IndexName}' was still in flight when publishing started; its folders may still be locked.");
+        }
+
+        index.StorageContext.PublishIndex(storage);
+
+        eventLogService.LogInformation(EVENT_SOURCE, "INDEX_PUBLISH",
+            $"Published generation {storage.Generation} of index [{index.IndexName}]{FormatRebuild(rebuildId)}.");
+    }
+
     private async Task ProcessLuceneBatch(IEnumerable<LuceneQueueItem> queueItems, LuceneBatchResult previousBatchResults, CancellationToken cancellationToken)
     {
         var groups = queueItems.GroupBy(item => item.IndexName);
@@ -145,7 +151,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
 
                 await ProcessIndexGroup(index, [.. group], previousBatchResults, cancellationToken);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
             {
                 eventLogService.LogException(nameof(DefaultLuceneTaskProcessor), nameof(ProcessLuceneTasks), ex);
             }
@@ -154,7 +160,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
 
     private async Task ProcessIndexGroup(LuceneIndex index, List<LuceneQueueItem> items, LuceneBatchResult results, CancellationToken cancellationToken)
     {
-        // Read the rebuild id file once per batch: items of an older rebuild are dropped.
+        // Read the rebuild id file once per batch: items of an older rebuild are dropped. Writes check it again.
         var currentRebuildId = new Lazy<Guid?>(() => ReadRebuildId(index));
         bool IsCurrent(LuceneQueueItem item)
         {
@@ -173,42 +179,102 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             return true;
         }
 
-        var events = items.Where(x => !x.IsRebuildItem && !x.IsRebuildEnd).ToList();
-        var rebuildItems = items.Where(x => x.IsRebuildItem && IsCurrent(x)).ToList();
-        var rebuildEnds = items.Where(x => x.IsRebuildEnd).ToList();
-
-        bool modified = await WriteEvents(index, events, results, cancellationToken);
-
-        await WriteRebuildItems(index, rebuildItems.Where(x => x.RebuildId is null).ToList(), LuceneWriteTarget.LegacyRebuild, results, cancellationToken);
-        foreach (var rebuild in rebuildItems.Where(x => x.RebuildId is not null).GroupBy(x => x.RebuildId!.Value))
+        try
         {
-            await WriteRebuildItems(index, [.. rebuild], LuceneWriteTarget.Rebuild, results, cancellationToken);
+            // In queue order: a content event queued after a rebuild item of the same item is the newer change,
+            // so it must be written after it.
+            foreach (var segment in SplitByKind(items))
+            {
+                var first = segment[0];
+
+                if (first.IsRebuildEnd)
+                {
+                    foreach (var end in segment)
+                    {
+                        if (end.RebuildId is null)
+                        {
+                            // A rebuild without an id publishes as before.
+                            RequestPublish(index, null, results);
+                        }
+                        else
+                        {
+                            CompleteRebuild(index, end, currentRebuildId.Value, results);
+                        }
+                    }
+                }
+                else if (first.IsRebuildItem && first.RebuildId is { } rebuildId)
+                {
+                    await WriteRebuildItems(index, [.. segment.Where(IsCurrent)], LuceneWriteTarget.Rebuild, rebuildId, results, cancellationToken);
+                }
+                else if (first.IsRebuildItem)
+                {
+                    // A rebuild without an id publishes as before: any of its items asks for a publish.
+                    await WriteRebuildItems(index, segment, LuceneWriteTarget.LegacyRebuild, null, results, cancellationToken);
+                    RequestPublish(index, null, results);
+                }
+                else
+                {
+                    await WriteEvents(index, segment, results, cancellationToken);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Some items of these rebuilds were not processed: they must not be published without them.
+            foreach (var id in items.Where(x => x.IsRebuildItem && x.RebuildId is not null).Select(x => x.RebuildId!.Value).Distinct())
+            {
+                rebuilds.GetOrAdd(id, _ => new RebuildProgress()).MarkIncomplete();
+            }
+
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Splits the items into runs of the same kind (content events, items of one rebuild, end-of-rebuild markers),
+    /// keeping their queue order.
+    /// </summary>
+    private static IEnumerable<List<LuceneQueueItem>> SplitByKind(List<LuceneQueueItem> items)
+    {
+        static (int Kind, Guid? RebuildId) KindOf(LuceneQueueItem item)
+        {
+            if (item.IsRebuildEnd)
+            {
+                return (2, null);
+            }
+
+            return item.IsRebuildItem ? (1, item.RebuildId) : (0, null);
         }
 
-        if (modified && !results.ModifiedIndices.Any(x => x.IndexName == index.IndexName))
+        List<LuceneQueueItem>? segment = null;
+
+        foreach (var item in items)
         {
-            results.ModifiedIndices.Add(index);
+            if (segment is not null && KindOf(segment[0]) != KindOf(item))
+            {
+                yield return segment;
+                segment = null;
+            }
+
+            segment ??= [];
+            segment.Add(item);
         }
 
-        // A rebuild without an id publishes as before: any of its items asks for a publish.
-        if (rebuildItems.Any(x => x.RebuildId is null) || rebuildEnds.Any(x => x.RebuildId is null))
+        if (segment is not null)
         {
-            RequestPublish(index, null, results);
-        }
-
-        foreach (var end in rebuildEnds.Where(x => x.RebuildId is not null))
-        {
-            CompleteRebuild(index, end, currentRebuildId.Value, results);
+            yield return segment;
         }
     }
 
     /// <summary>
     /// Writes content events (updates and deletes) to the published generation and to the unpublished
-    /// generation of a rebuild in progress.
+    /// generation of a rebuild in progress. A write failure is logged; the rest of the batch is still processed.
     /// </summary>
-    /// <returns><see langword="true"/> when something was written.</returns>
-    private async Task<bool> WriteEvents(LuceneIndex index, List<LuceneQueueItem> events, LuceneBatchResult results, CancellationToken cancellationToken)
+    private async Task WriteEvents(LuceneIndex index, List<LuceneQueueItem> events, LuceneBatchResult results, CancellationToken cancellationToken)
     {
+        // Registered before writing: a delete can reach the index even when the upsert after it fails.
+        MarkModified(index, results);
+
         var deletes = events.Where(x => x.TaskType == LuceneTaskType.DELETE).Select(x => x.ItemToIndex).ToList();
         var upserts = new List<Document>();
 
@@ -230,28 +296,29 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             }
         }
 
-        if (upserts.Count == 0 && deletes.Count == 0)
+        try
         {
-            return false;
+            results.SuccessfulOperations += await Delete(index, deletes, LuceneWriteTarget.Live, null);
+            results.SuccessfulOperations += await Upsert(index, upserts, LuceneWriteTarget.Live, null, cancellationToken);
         }
-
-        results.SuccessfulOperations += await Delete(index, deletes, LuceneWriteTarget.Live);
-        results.SuccessfulOperations += await Upsert(index, upserts, LuceneWriteTarget.Live, cancellationToken);
-
-        return true;
+        catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
+        {
+            eventLogService.LogException(EVENT_SOURCE, "INDEX_WRITE_FAILED", ex,
+                $"Could not write {deletes.Count + upserts.Count} content changes to index [{index.IndexName}].");
+        }
     }
 
     /// <summary>
     /// Writes the items of one rebuild to its unpublished generation, counting the items that fail.
     /// </summary>
-    private async Task WriteRebuildItems(LuceneIndex index, List<LuceneQueueItem> rebuildItems, LuceneWriteTarget target, LuceneBatchResult results, CancellationToken cancellationToken)
+    private async Task WriteRebuildItems(LuceneIndex index, List<LuceneQueueItem> rebuildItems, LuceneWriteTarget target, Guid? rebuildId, LuceneBatchResult results, CancellationToken cancellationToken)
     {
         if (rebuildItems.Count == 0)
         {
             return;
         }
 
-        var progress = rebuildItems[0].RebuildId is { } id ? rebuilds.GetOrAdd(id, _ => new RebuildProgress()) : null;
+        var progress = rebuildId is { } id ? rebuilds.GetOrAdd(id, _ => new RebuildProgress()) : null;
 
         var deletes = new List<IIndexEventItemModel>();
         var upserts = new List<Document>();
@@ -276,16 +343,21 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
 
         try
         {
-            results.SuccessfulOperations += await Delete(index, deletes, target);
-            results.SuccessfulOperations += await Upsert(index, upserts, target, cancellationToken);
+            results.SuccessfulOperations += await Delete(index, deletes, target, rebuildId);
+            results.SuccessfulOperations += await Upsert(index, upserts, target, rebuildId, cancellationToken);
         }
-        catch
+        catch (RebuildSupersededException ex)
+        {
+            // A newer rebuild started after this batch began: these items are not part of it.
+            LogSuperseded(index, ex.RebuildId);
+            return;
+        }
+        catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
         {
             // None of the documents mapped in this batch reached the index.
             failed += upserts.Count + deletes.Count;
-            progress?.AddFailed(failed);
-            LogFailedItems(index, failed, rebuildItems.Count);
-            throw;
+            eventLogService.LogException(EVENT_SOURCE, "INDEX_REBUILD_WRITE_FAILED", ex,
+                $"Could not write {upserts.Count + deletes.Count} rebuild items to index [{index.IndexName}].");
         }
 
         progress?.AddFailed(failed);
@@ -303,7 +375,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
 
     /// <summary>
     /// Handles the end-of-rebuild marker of a rebuild that has an id: publishes the rebuilt generation, unless a
-    /// newer rebuild started or every item of the rebuild failed.
+    /// newer rebuild started, some of its items were not processed, or every item of the rebuild failed.
     /// </summary>
     private void CompleteRebuild(LuceneIndex index, LuceneQueueItem end, Guid? currentRebuildId, LuceneBatchResult results)
     {
@@ -318,6 +390,13 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
 
         rebuilds.TryRemove(rebuildId, out var progress);
         int failed = progress?.Failed ?? 0;
+
+        if (progress?.IsIncomplete == true)
+        {
+            eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_FAILED",
+                $"Processing of rebuild {rebuildId} of index [{index.IndexName}] was canceled before all its items were indexed. The rebuilt index was not published; search keeps the previously published index. Rebuild the index again.");
+            return;
+        }
 
         if (end.RebuildItemCount > 0 && failed >= end.RebuildItemCount)
         {
@@ -334,6 +413,17 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
 
         RequestPublish(index, rebuildId, results);
     }
+
+    private static void MarkModified(LuceneIndex index, LuceneBatchResult results)
+    {
+        if (!results.ModifiedIndices.Any(x => x.IndexName == index.IndexName))
+        {
+            results.ModifiedIndices.Add(index);
+        }
+    }
+
+    private static bool IsCancellation(Exception ex, CancellationToken cancellationToken) =>
+        ex is OperationCanceledException && cancellationToken.IsCancellationRequested;
 
     private static void RequestPublish(LuceneIndex index, Guid? rebuildId, LuceneBatchResult results)
     {
@@ -409,7 +499,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         }
     }
 
-    private async Task<int> Delete(LuceneIndex index, List<IIndexEventItemModel> items, LuceneWriteTarget target)
+    private async Task<int> Delete(LuceneIndex index, List<IIndexEventItemModel> items, LuceneWriteTarget target, Guid? rebuildId)
     {
         if (items.Count == 0)
         {
@@ -418,15 +508,17 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
 
         if (luceneClient is DefaultLuceneClient defaultClient)
         {
-            defaultClient.DeleteLanguageVariants(index, items, target);
+            defaultClient.DeleteLanguageVariants(index, items, target, rebuildId);
             return 0;
         }
 
-        // A custom client only offers the public delete, which removes every language of the item.
+        // A custom client only offers the public delete, which removes every language of the item. The scope
+        // keeps the target when the client passes the call on to the default client.
+        using var scope = LuceneWriteScope.Begin(target, rebuildId);
         return await luceneClient.DeleteRecords(items.Select(x => x.ItemGuid.ToString()), index.IndexName);
     }
 
-    private async Task<int> Upsert(LuceneIndex index, List<Document> documents, LuceneWriteTarget target, CancellationToken cancellationToken)
+    private async Task<int> Upsert(LuceneIndex index, List<Document> documents, LuceneWriteTarget target, Guid? rebuildId, CancellationToken cancellationToken)
     {
         if (documents.Count == 0)
         {
@@ -436,9 +528,11 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         if (luceneClient is DefaultLuceneClient defaultClient)
         {
             // The internal path: this run invalidates the cached searcher once, at its end.
-            return defaultClient.UpsertDocuments(index, documents, target);
+            return defaultClient.UpsertDocuments(index, documents, target, rebuildId);
         }
 
+        // The scope keeps the target when the client passes the call on to the default client.
+        using var scope = LuceneWriteScope.Begin(target, rebuildId);
         return await luceneClient.UpsertRecords(documents, index.IndexName, cancellationToken);
     }
 
@@ -494,8 +588,14 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     {
         private int failed;
         private int superseded;
+        private int incomplete;
 
         internal int Failed => Volatile.Read(ref failed);
+
+        /// <summary>Some items were not processed, because processing was canceled.</summary>
+        internal bool IsIncomplete => Volatile.Read(ref incomplete) == 1;
+
+        internal void MarkIncomplete() => Volatile.Write(ref incomplete, 1);
 
         internal void AddFailed(int count)
         {

@@ -21,6 +21,27 @@ internal static class LuceneRebuildIdFile
     internal const string FILE_NAME = "rebuild-id.txt";
 
 
+    /// <summary>
+    /// Creates the id of a new rebuild. The ids are version 7 GUIDs, which start with their creation time, so every
+    /// server orders two rebuilds the same way (see <see cref="IsNewer"/>).
+    /// </summary>
+    internal static Guid NewId() => Guid.CreateVersion7();
+
+
+    /// <summary>
+    /// Indicates whether rebuild <paramref name="id"/> started after rebuild <paramref name="other"/>. Ids that are
+    /// not version 7 GUIDs can't be ordered and are never newer.
+    /// </summary>
+    /// <remarks>
+    /// Compares the creation time, then the random part, so two ids created in the same millisecond still have one
+    /// order. Servers whose clocks differ still agree on it, though it may then not be the order the rebuilds
+    /// really started in.
+    /// </remarks>
+    internal static bool IsNewer(Guid id, Guid other) =>
+        id.Version == 7 && other.Version == 7
+            && id.ToByteArray(bigEndian: true).AsSpan().SequenceCompareTo(other.ToByteArray(bigEndian: true)) > 0;
+
+
     internal static string GetPath(string indexStoragePathRoot) =>
         CmsPath.Combine(indexStoragePathRoot, FILE_NAME).Replace('\\', '/');
 

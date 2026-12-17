@@ -50,6 +50,25 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
 
         var luceneIndex = luceneIndexManager.GetRequiredIndex(IndexName!);
 
+        IndexWriteGate.Run(luceneIndex, () => Reset(luceneIndex));
+    }
+
+
+    private void Reset(LuceneIndex luceneIndex)
+    {
+        string root = luceneIndex.StorageContext.IndexStoragePathRoot;
+
+        // Two servers can start rebuilds at nearly the same time, and each server receives the other's reset after
+        // its own. Every server keeps the newer rebuild, so they all end up with the same one.
+        if (RebuildId is { } rebuildId
+            && LuceneRebuildIdFile.Read(root) is { } current
+            && LuceneRebuildIdFile.IsNewer(current, rebuildId))
+        {
+            eventLog.LogInformation("Kentico.Xperience.Lucene", "INDEX_REBUILD_SUPERSEDED",
+                $"Server {SystemContext.ServerName} ignored the reset of index [{luceneIndex.IndexName}] for rebuild {rebuildId} from {CreatorName}: the newer rebuild {current} already started.");
+            return;
+        }
+
         // Drop this server's cached searcher before the reset and wait for in-flight searches to release it -
         // the reset moves older generations to the trash, which fails while a cached reader holds handles
         // inside a folder. Invalidated locally only: every server runs this task itself.
@@ -61,9 +80,9 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
 
         luceneIndexService.ResetIndex(luceneIndex);
 
-        if (RebuildId is { } rebuildId)
+        if (RebuildId is { } id)
         {
-            LuceneRebuildIdFile.Write(luceneIndex.StorageContext.IndexStoragePathRoot, rebuildId);
+            LuceneRebuildIdFile.Write(root, id);
         }
     }
 }

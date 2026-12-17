@@ -200,7 +200,8 @@ internal class DefaultLuceneClient : ILuceneClient
                 booleanQuery.Add(termQuery, Occur.SHOULD); // Match any of the object IDs
             }
 
-            DeleteDocuments(index, [booleanQuery], LuceneWriteTarget.Live);
+            var scope = LuceneWriteScope.Current;
+            DeleteDocuments(index, [booleanQuery], scope?.Target ?? LuceneWriteTarget.Live, scope?.RebuildId);
 
             // Direct calls are not batched by the task processor, so make the change visible right away.
             searchCacheInvalidator.Invalidate(index);
@@ -215,7 +216,7 @@ internal class DefaultLuceneClient : ILuceneClient
     /// Does not invalidate the cached searcher; the task processor does that once per run.
     /// </summary>
     /// <remarks>An item without a language name is deleted in every language.</remarks>
-    internal void DeleteLanguageVariants(LuceneIndex index, IEnumerable<IIndexEventItemModel> items, LuceneWriteTarget target)
+    internal void DeleteLanguageVariants(LuceneIndex index, IEnumerable<IIndexEventItemModel> items, LuceneWriteTarget target, Guid? rebuildId = null)
     {
         var queries = items
             .Select(item => string.IsNullOrEmpty(item.LanguageName)
@@ -229,13 +230,13 @@ internal class DefaultLuceneClient : ILuceneClient
 
         if (queries.Length > 0)
         {
-            DeleteDocuments(index, queries, target);
+            DeleteDocuments(index, queries, target, rebuildId);
         }
     }
 
 
-    private void DeleteDocuments(LuceneIndex index, Query[] queries, LuceneWriteTarget target) =>
-        WriteToTargets(index, target, storage => luceneIndexService.UseWriter(index, writer =>
+    private void DeleteDocuments(LuceneIndex index, Query[] queries, LuceneWriteTarget target, Guid? rebuildId) =>
+        WriteToTargets(index, target, rebuildId, storage => luceneIndexService.UseWriter(index, writer =>
         {
             writer.DeleteDocuments(queries);
             return 0;
@@ -244,12 +245,37 @@ internal class DefaultLuceneClient : ILuceneClient
 
     /// <summary>
     /// Writes to the generations that <paramref name="target"/> names. For <see cref="LuceneWriteTarget.Live"/>
-    /// the published generation is written first; a failure on the unpublished one after it is logged and
-    /// does not fail the call.
+    /// the published generation is written first; a failure on the unpublished one after it is logged, stops the
+    /// rebuild in progress from being published, and does not fail the call.
     /// </summary>
-    private int WriteToTargets(LuceneIndex index, LuceneWriteTarget target, Func<IndexStorageModel, int> write)
+    /// <remarks>
+    /// Runs inside <see cref="IndexWriteGate"/>, so the generations it picks can't be published or reset by this
+    /// process until it is done.
+    /// </remarks>
+    /// <exception cref="RebuildSupersededException">
+    /// <paramref name="target"/> is <see cref="LuceneWriteTarget.Rebuild"/> and a newer rebuild than
+    /// <paramref name="rebuildId"/> started. Nothing is written.
+    /// </exception>
+    private int WriteToTargets(LuceneIndex index, LuceneWriteTarget target, Guid? rebuildId, Func<IndexStorageModel, int> write) =>
+        IndexWriteGate.Run(index, () => WriteToTargetsInGate(index, target, rebuildId, write));
+
+
+    private int WriteToTargetsInGate(LuceneIndex index, LuceneWriteTarget target, Guid? rebuildId, Func<IndexStorageModel, int> write)
     {
+        // Other threads and servers may have started or published a rebuild since this thread last looked.
+        StorageMetadataCache.Clear();
+
         var context = index.StorageContext;
+
+        // The id was checked when the batch started; a rebuild may have started since.
+        if (target == LuceneWriteTarget.Rebuild
+            && rebuildId is { } id
+            && LuceneRebuildIdFile.Read(context.IndexStoragePathRoot) is { } current
+            && current != id)
+        {
+            throw new RebuildSupersededException(id);
+        }
+
         IndexStorageModel primary;
         IndexStorageModel? secondary = null;
 
@@ -283,11 +309,48 @@ internal class DefaultLuceneClient : ILuceneClient
                     "INDEX_WRITE_UNPUBLISHED",
                     ex,
                     $"Could not write to the unpublished generation {secondary.Generation} of index [{index.IndexName}]. The published generation was updated.");
+
+                // Publishing that generation would lose this change, or bring back a deleted document.
+                AbandonRebuild(index);
             }
         }
 
         return result;
     }
+
+    /// <summary>
+    /// Stops the rebuild in progress from being published: records a new rebuild id, which replaces it. Search keeps
+    /// the published generation until the index is rebuilt again.
+    /// </summary>
+    private void AbandonRebuild(LuceneIndex index)
+    {
+        string root = index.StorageContext.IndexStoragePathRoot;
+
+        try
+        {
+            if (LuceneRebuildIdFile.Read(root) is not { } rebuildId)
+            {
+                // A rebuild without an id (from a server that does not send them) can't be stopped this way.
+                return;
+            }
+
+            LuceneRebuildIdFile.Write(root, LuceneRebuildIdFile.NewId());
+
+            log.LogError(
+                "Kentico.Xperience.Lucene",
+                "INDEX_REBUILD_ABANDONED",
+                $"Rebuild {rebuildId} of index [{index.IndexName}] will not be published: a content change could not be written to it. Search keeps the published index, which has the change. Rebuild the index again.");
+        }
+        catch (Exception ex)
+        {
+            log.LogException(
+                "Kentico.Xperience.Lucene",
+                "INDEX_REBUILD_ABANDONED",
+                ex,
+                $"Could not stop the rebuild in progress of index [{index.IndexName}], which is missing a content change. Rebuild the index again after it is published.");
+        }
+    }
+
 
     private async Task RebuildInternal(LuceneIndex luceneIndex, CancellationToken? cancellationToken)
     {
@@ -384,7 +447,7 @@ internal class DefaultLuceneClient : ILuceneClient
     /// </summary>
     internal Guid BeginRebuild(LuceneIndex luceneIndex)
     {
-        var rebuildId = Guid.NewGuid();
+        var rebuildId = LuceneRebuildIdFile.NewId();
 
         if (!StorageHelper.IsSharedStorage(luceneIndex.StorageContext.IndexStoragePathRoot))
         {
@@ -396,20 +459,23 @@ internal class DefaultLuceneClient : ILuceneClient
             });
         }
 
-        // Drop cached searchers before the reset and wait for them to close: the reset moves the older
-        // generations to .trash, and that rename fails while a cached reader holds handles inside a folder.
-        // The newest published generation stays and keeps serving searches.
-        if (!searchCacheInvalidator.InvalidateAndWaitForRelease(luceneIndex))
+        IndexWriteGate.Run(luceneIndex, () =>
         {
-            log.LogWarning(
-                "Kentico.Xperience.Lucene",
-                $"{nameof(DefaultLuceneClient)}.{nameof(BeginRebuild)}",
-                $"A search over index [{luceneIndex.IndexName}] was still in flight when the rebuild started; its folders may still be locked."
-            );
-        }
+            // Drop cached searchers before the reset and wait for them to close: the reset moves the older
+            // generations to .trash, and that rename fails while a cached reader holds handles inside a folder.
+            // The newest published generation stays and keeps serving searches.
+            if (!searchCacheInvalidator.InvalidateAndWaitForRelease(luceneIndex))
+            {
+                log.LogWarning(
+                    "Kentico.Xperience.Lucene",
+                    $"{nameof(DefaultLuceneClient)}.{nameof(BeginRebuild)}",
+                    $"A search over index [{luceneIndex.IndexName}] was still in flight when the rebuild started; its folders may still be locked."
+                );
+            }
 
-        luceneIndexService.ResetIndex(luceneIndex);
-        LuceneRebuildIdFile.Write(luceneIndex.StorageContext.IndexStoragePathRoot, rebuildId);
+            luceneIndexService.ResetIndex(luceneIndex);
+            LuceneRebuildIdFile.Write(luceneIndex.StorageContext.IndexStoragePathRoot, rebuildId);
+        });
 
         return rebuildId;
     }
@@ -494,7 +560,8 @@ internal class DefaultLuceneClient : ILuceneClient
             return Task.FromResult(0);
         }
 
-        int result = UpsertDocuments(index, documents, LuceneWriteTarget.Live);
+        var scope = LuceneWriteScope.Current;
+        int result = UpsertDocuments(index, documents, scope?.Target ?? LuceneWriteTarget.Live, scope?.RebuildId);
 
         // Direct calls are not batched by the task processor, so make the change visible right away.
         searchCacheInvalidator.Invalidate(index);
@@ -508,7 +575,7 @@ internal class DefaultLuceneClient : ILuceneClient
     /// <paramref name="target"/> names. Does not invalidate the cached searcher; the task processor does that
     /// once per run.
     /// </summary>
-    internal int UpsertDocuments(LuceneIndex index, IEnumerable<Document> documents, LuceneWriteTarget target)
+    internal int UpsertDocuments(LuceneIndex index, IEnumerable<Document> documents, LuceneWriteTarget target, Guid? rebuildId = null)
     {
         // Enumerated once per generation written.
         var documentList = documents.ToList();
@@ -522,7 +589,7 @@ internal class DefaultLuceneClient : ILuceneClient
         // indexing facet requires separate index for toxonomy
         if (strategy.FacetsConfigFactory() is { } facetsConfig)
         {
-            return WriteToTargets(index, target, storage => luceneIndexService.UseIndexAndTaxonomyWriter(index, (writer, taxonomyWriter) =>
+            return WriteToTargets(index, target, rebuildId, storage => luceneIndexService.UseIndexAndTaxonomyWriter(index, (writer, taxonomyWriter) =>
             {
                 int count = 0;
                 foreach (var document in documentList)
@@ -544,7 +611,7 @@ internal class DefaultLuceneClient : ILuceneClient
         }
 
         // no facets, only index writer opened
-        return WriteToTargets(index, target, storage => luceneIndexService.UseWriter(index, writer =>
+        return WriteToTargets(index, target, rebuildId, storage => luceneIndexService.UseWriter(index, writer =>
         {
             int count = 0;
             foreach (var document in documentList)
