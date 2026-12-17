@@ -63,6 +63,11 @@ internal class DefaultLuceneClient : ILuceneClient
 
     internal const string CACHEKEY_STATISTICS = "Lucene|ListIndices";
 
+    /// <summary>
+    /// Number of facet documents written between commits of the taxonomy index.
+    /// </summary>
+    private const int TAXONOMY_COMMIT_INTERVAL = 1000;
+
 
     public DefaultLuceneClient(
         ICacheAccessor cacheAccessor,
@@ -527,7 +532,7 @@ internal class DefaultLuceneClient : ILuceneClient
                     writer.AddDocument(facetsConfig.Build(taxonomyWriter, document));
                     count++;
 
-                    if (count % 1000 == 0)
+                    if (count % TAXONOMY_COMMIT_INTERVAL == 0)
                     {
                         taxonomyWriter.Commit();
                     }
