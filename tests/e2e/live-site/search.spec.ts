@@ -15,9 +15,7 @@ test.describe("DancingGoat Lucene search", () => {
     expect(response.status()).toBe(401);
   });
 
-  test("rebuild hook empties the index, then search results return", async ({
-    page,
-  }) => {
+  test("search keeps returning results during a rebuild", async ({ page }) => {
     expect(
       searchRebuildHook,
       "Set DancingGoatSearch:RebuildHook in appsettings.Development.json or LUCENE_REBUILD_HOOK.",
@@ -29,27 +27,15 @@ test.describe("DancingGoat Lucene search", () => {
     });
     expect(response.status()).toBe(202);
 
-    // The rebuild removes the published index before it returns, and the indexing queue
-    // publishes the new generation later, so search goes results -> unavailable -> results.
-    await page.goto(coffeeSearchUrl);
-    await expect(page.locator(".search-unavailable")).toBeVisible();
-    await expect(page.locator(".search-result")).toHaveCount(0);
-
-    await expect
-      .poll(
-        async () => {
-          await page.goto(coffeeSearchUrl);
-          return page.locator(".search-result").count();
-        },
-        {
-          timeout: 20_000,
-          intervals: [1_000],
-          message:
-            "The rebuilt index did not return coffee results within 20 seconds.",
-        },
-      )
-      .toBeGreaterThan(0);
-    await expect(page.locator(".search-unavailable")).toHaveCount(0);
+    // The rebuild keeps the published index until the indexing queue publishes the new
+    // generation (the queue runs every 10 seconds), so every search in between still
+    // returns results.
+    const deadline = Date.now() + 12_000;
+    while (Date.now() < deadline) {
+      await page.goto(coffeeSearchUrl);
+      await expect(page.locator(".search-unavailable")).toHaveCount(0);
+      await expect(page.locator(".search-result")).toHaveCount(1);
+    }
   });
 
   test("waits for coffee search results and pages through them", async ({
