@@ -114,7 +114,18 @@ internal class LuceneQueueWorker : ThreadQueueWorker<LuceneQueueItem, LuceneQueu
             return await processor.ProcessLuceneTasks(items, CancellationToken.None);
         }
 
-        int count = await processor.ProcessLuceneTasks(ForProcessor(items, processor), CancellationToken.None);
+        int count;
+        try
+        {
+            count = await processor.ProcessLuceneTasks(ForProcessor(items, processor), CancellationToken.None);
+        }
+        catch when (defaultProcessor() is { } stopper)
+        {
+            // The custom processor may have failed before passing the items on: their rebuilds must not be
+            // published without them.
+            stopper.StopRebuildsOf(items, null);
+            throw;
+        }
 
         var rebuildEnds = items.Where(x => x.IsRebuildEnd).ToList();
         if (rebuildEnds.Count > 0 && defaultProcessor() is { } fallback)

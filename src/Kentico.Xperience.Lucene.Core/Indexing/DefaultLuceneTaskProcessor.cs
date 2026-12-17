@@ -117,10 +117,16 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            StopCanceledRebuilds(items, batchResults);
+            try
+            {
+                StopCanceledRebuilds(items, batchResults);
+            }
+            finally
+            {
+                // Changes written before the cancellation are visible.
+                InvalidateModified(batchResults);
+            }
 
-            // Changes written before the cancellation are visible.
-            InvalidateModified(batchResults);
             throw;
         }
 
@@ -149,16 +155,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     /// </summary>
     private void StopCanceledRebuilds(IReadOnlyCollection<LuceneQueueItem> items, LuceneBatchResult results)
     {
-        MarkIncomplete(items, results);
-
-        // Content events of the run may not have been written to a rebuild in progress either.
-        foreach (string indexName in items.Where(x => !x.IsRebuildItem && !x.IsRebuildEnd).Select(x => x.IndexName).Distinct())
-        {
-            if (indexManager.GetIndex(indexName) is { } index && index.StorageContext.TryGetUnpublishedIndex() is not null)
-            {
-                AbandonLegacyRebuild(index, ReadRebuildId(index));
-            }
-        }
+        StopRebuildsOf(items, results);
 
         foreach (var (index, rebuildId) in results.PublishedIndices)
         {
@@ -168,19 +165,45 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     }
 
     /// <summary>
-    /// Marks every rebuild with items among <paramref name="items"/> whose end marker this run did not handle as
-    /// incomplete: some of its items may not have been processed.
+    /// Keeps the rebuilds that <paramref name="items"/>, which may not all have been processed, belong to from being
+    /// published: every rebuild with items among them whose end marker <paramref name="results"/> did not handle,
+    /// and, for content events and items of rebuilds without an id, the rebuild in progress of their index. Called
+    /// after a cancellation, and when a custom processor fails.
     /// </summary>
-    private void MarkIncomplete(IEnumerable<LuceneQueueItem> items, LuceneBatchResult results)
+    /// <remarks>
+    /// Needs no storage listing: the abandonment is recorded even when the storage fails.
+    /// </remarks>
+    internal void StopRebuildsOf(IEnumerable<LuceneQueueItem> items, LuceneBatchResult? results)
     {
-        var unfinished = items
-            .Where(x => x.IsRebuildItem && x.RebuildId is { } id && !results.CompletedRebuilds.Contains(id))
-            .Select(x => x.RebuildId!.Value)
+        var list = items.ToList();
+
+        var unfinished = list
+            .Where(x => x.IsRebuildItem && x.RebuildId is { } id && results?.CompletedRebuilds.Contains(id) != true)
+            .Select(x => (x.IndexName, Id: x.RebuildId!.Value))
             .Distinct();
 
-        foreach (var id in unfinished)
+        foreach (var (indexName, id) in unfinished)
         {
             rebuilds.GetOrAdd(id, _ => new RebuildProgress()).MarkIncomplete();
+
+            if (indexManager.GetIndex(indexName) is { } index)
+            {
+                AbandonLegacyRebuild(index, id);
+            }
+        }
+
+        // Content events, and items of rebuilds without an id, may not have reached the rebuild in progress.
+        var withoutId = list
+            .Where(x => !x.IsRebuildEnd && !(x.IsRebuildItem && x.RebuildId is not null))
+            .Select(x => x.IndexName)
+            .Distinct();
+
+        foreach (string indexName in withoutId)
+        {
+            if (indexManager.GetIndex(indexName) is { } index)
+            {
+                AbandonLegacyRebuild(index, ReadRebuildId(index));
+            }
         }
     }
 
@@ -287,8 +310,8 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Marked while this run still holds the index, so a run waiting for it can't publish these rebuilds.
-            MarkIncomplete(items, results);
+            // Recorded while this run still holds the index, so a run waiting for it can't publish these rebuilds.
+            StopRebuildsOf(items, results);
             throw;
         }
     }
