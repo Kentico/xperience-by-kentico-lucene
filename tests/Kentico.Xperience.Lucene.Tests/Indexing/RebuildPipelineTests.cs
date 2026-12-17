@@ -468,6 +468,55 @@ public class RebuildPipelineTests : StorageFixtureBase
     }
 
 
+    [Test]
+    public void RebuildIdFile_ReadOnLongLivedThread_SeesEveryNewId()
+    {
+        // The queue worker reads the id file on one long-lived thread, while rebuilds write it on request threads.
+        // The Azure and S3 providers cache file metadata per request, and a worker thread never ends its request.
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        Guid? readFirst = null;
+        Guid? readSecond = null;
+        using var written = new ManualResetEventSlim();
+        using var read = new ManualResetEventSlim();
+        Exception? workerError = null;
+
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                readFirst = LuceneRebuildIdFile.Read(indexRoot);
+                read.Set();
+                written.Wait();
+                readSecond = LuceneRebuildIdFile.Read(indexRoot);
+            }
+            catch (Exception ex)
+            {
+                workerError = ex;
+                read.Set();
+            }
+        });
+
+        LuceneRebuildIdFile.Write(indexRoot, first);
+        // Without flow the worker gets its own thread context, as the queue worker has.
+        using (ExecutionContext.SuppressFlow())
+        {
+            worker.Start();
+        }
+
+        read.Wait();
+        LuceneRebuildIdFile.Write(indexRoot, second);
+        written.Set();
+        worker.Join();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(workerError, Is.Null);
+            Assert.That(readFirst, Is.EqualTo(first));
+            Assert.That(readSecond, Is.EqualTo(second));
+        });
+    }
+
     private Guid StartRebuild(params IIndexEventItemModel[] items) => instance.StartRebuild(items);
 
 

@@ -67,6 +67,9 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     /// <inheritdoc />
     public async Task<int> ProcessLuceneTasks(IEnumerable<LuceneQueueItem> queueItems, CancellationToken cancellationToken, int maximumBatchSize = 100)
     {
+        // The queue worker runs on one long-lived thread: read current storage metadata on each run.
+        StorageMetadataCache.Clear();
+
         LuceneBatchResult batchResults = new();
 
         var batches = queueItems.Batch(maximumBatchSize);

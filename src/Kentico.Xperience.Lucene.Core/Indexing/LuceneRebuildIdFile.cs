@@ -44,6 +44,9 @@ internal static class LuceneRebuildIdFile
     /// </summary>
     internal static Guid? Read(string indexStoragePathRoot)
     {
+        // Other threads and servers write the file: do not use metadata cached for this thread.
+        StorageMetadataCache.Clear();
+
         string path = GetPath(indexStoragePathRoot);
         if (!CmsFile.Exists(path))
         {
