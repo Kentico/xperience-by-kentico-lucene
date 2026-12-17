@@ -79,8 +79,10 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
         }
 
         // The id first: a rebuild that checks it from now on stops, before the reset replaces its generation. A reset
-        // from a server that sends no id gets a new id here, so earlier rebuilds and their abandonment don't apply.
-        var id = RebuildId ?? LuceneRebuildIdFile.NewIdAfter(LuceneRebuildIdFile.Read(root));
+        // from a server that sends no id gets a random (version 4) id here, so earlier rebuilds and their
+        // abandonment don't apply. It is never newer than a real rebuild id, so it never makes this server ignore a
+        // later real reset.
+        var id = RebuildId ?? Guid.NewGuid();
         LuceneRebuildIdFile.Write(root, id);
         LuceneRebuildAbandonment.Clear(root);
 

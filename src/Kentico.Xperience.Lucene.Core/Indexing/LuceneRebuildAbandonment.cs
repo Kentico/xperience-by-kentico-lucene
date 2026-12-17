@@ -31,13 +31,32 @@ internal static class LuceneRebuildAbandonment
     /// <exception cref="Exception">The file could not be written. The rebuild is still abandoned in this process.</exception>
     internal static void Abandon(string indexStoragePathRoot, Guid? rebuildId)
     {
-        abandoned[Key(indexStoragePathRoot)] = rebuildId;
+        // A late abandonment of an older rebuild must not replace that of a newer one, nor the abandonment of every
+        // rebuild (null).
+        abandoned.AddOrUpdate(
+            Key(indexStoragePathRoot),
+            rebuildId,
+            (_, existing) => existing is null || rebuildId is null ? null : Newer(existing.Value, rebuildId.Value));
 
-        if (rebuildId is { } fileId)
+        if (rebuildId is not { } fileId)
         {
-            CmsFile.WriteAllText(GetPath(indexStoragePathRoot), fileId.ToString("D"));
+            return;
         }
+
+        StorageMetadataCache.Clear();
+        string path = GetPath(indexStoragePathRoot);
+        if (CmsFile.Exists(path)
+            && Guid.TryParse(CmsFile.ReadAllText(path).Trim(), out var recorded)
+            && LuceneRebuildIdFile.IsNewer(recorded, fileId))
+        {
+            return;
+        }
+
+        CmsFile.WriteAllText(path, fileId.ToString("D"));
     }
+
+
+    private static Guid Newer(Guid a, Guid b) => LuceneRebuildIdFile.IsNewer(b, a) ? b : a;
 
 
     /// <summary>

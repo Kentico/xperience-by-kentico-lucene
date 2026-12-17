@@ -201,10 +201,15 @@ internal class DefaultLuceneClient : ILuceneClient
             }
 
             var scope = LuceneWriteScope.For(index.IndexName);
-            DeleteDocuments(index, [booleanQuery], scope?.Target ?? LuceneWriteTarget.Live, scope?.RebuildId);
+            var target = scope?.Target ?? LuceneWriteTarget.Live;
+            DeleteDocuments(index, [booleanQuery], target, scope?.RebuildId);
 
-            // Direct calls are not batched by the task processor, so make the change visible right away.
-            searchCacheInvalidator.Invalidate(index);
+            // Direct calls are not batched by the task processor, so make the change visible right away. A rebuild
+            // write changes only the unpublished generation, which no search reads.
+            if (target != LuceneWriteTarget.Rebuild)
+            {
+                searchCacheInvalidator.Invalidate(index);
+            }
         }
         return Task.FromResult(0);
     }
@@ -649,10 +654,15 @@ internal class DefaultLuceneClient : ILuceneClient
         }
 
         var scope = LuceneWriteScope.For(index.IndexName);
-        int result = UpsertDocuments(index, documents, scope?.Target ?? LuceneWriteTarget.Live, scope?.RebuildId);
+        var target = scope?.Target ?? LuceneWriteTarget.Live;
+        int result = UpsertDocuments(index, documents, target, scope?.RebuildId);
 
-        // Direct calls are not batched by the task processor, so make the change visible right away.
-        searchCacheInvalidator.Invalidate(index);
+        // Direct calls are not batched by the task processor, so make the change visible right away. A rebuild
+        // write changes only the unpublished generation, which no search reads.
+        if (target != LuceneWriteTarget.Rebuild)
+        {
+            searchCacheInvalidator.Invalidate(index);
+        }
 
         return Task.FromResult(result);
     }
