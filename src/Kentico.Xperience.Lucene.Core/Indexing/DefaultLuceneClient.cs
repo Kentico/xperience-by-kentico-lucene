@@ -284,48 +284,22 @@ internal class DefaultLuceneClient : ILuceneClient
         IndexStorageModel primary;
         IndexStorageModel? secondary = null;
 
-        try
+        if (target == LuceneWriteTarget.Live && context.TryGetPublishedIndex() is { } published)
         {
-            if (target == LuceneWriteTarget.Live && context.TryGetPublishedIndex() is { } published)
-            {
-                primary = published;
-                secondary = context.TryGetUnpublishedIndex();
-            }
-            else if (target == LuceneWriteTarget.Rebuild)
-            {
-                primary = context.GetNextOrOpenNextGeneration();
-            }
-            else
-            {
-                // Nothing published yet, or a rebuild item without an id: the newest generation, as before.
-                primary = context.GetLastGeneration(true);
-            }
+            primary = published;
+            secondary = context.TryGetUnpublishedIndex();
         }
-        catch when (target == LuceneWriteTarget.Live)
+        else if (target == LuceneWriteTarget.Rebuild)
         {
-            // Unknown whether the change reached a rebuild in progress: it must not be published without it.
-            AbandonRebuild(index);
-            throw;
+            primary = context.GetNextOrOpenNextGeneration();
+        }
+        else
+        {
+            // Nothing published yet, or a rebuild item without an id: the newest generation, as before.
+            primary = context.GetLastGeneration(true);
         }
 
-        int result = 0;
-        Exception? primaryFailure = null;
-
-        try
-        {
-            result = write(primary);
-        }
-        catch (Exception ex) when (target == LuceneWriteTarget.Live)
-        {
-            // Still write the rebuild in progress below: it is published later and must have the change.
-            primaryFailure = ex;
-
-            if (!primary.IsPublished)
-            {
-                // Nothing is published yet, so the primary is the rebuild in progress, which now misses the change.
-                AbandonRebuild(index);
-            }
-        }
+        int result = write(primary);
 
         if (secondary is not null)
         {
@@ -344,11 +318,6 @@ internal class DefaultLuceneClient : ILuceneClient
                 // Publishing that generation would lose this change, or bring back a deleted document.
                 AbandonRebuild(index);
             }
-        }
-
-        if (primaryFailure is not null)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(primaryFailure);
         }
 
         return result;
@@ -396,26 +365,15 @@ internal class DefaultLuceneClient : ILuceneClient
     /// </summary>
     private void AbandonRebuild(LuceneIndex index)
     {
-        string root = index.StorageContext.IndexStoragePathRoot;
-
-        Guid? rebuildId;
-        try
+        // No id: a rebuild from a 16.0.1 server, or the id can't be read. It is not abandoned.
+        if (TryReadRebuildId(index) is not { } rebuildId)
         {
-            // No id: a rebuild from a server that does not send them. Then every rebuild is abandoned until a new
-            // one starts, which records an id.
-            rebuildId = LuceneRebuildIdFile.Read(root);
-        }
-        catch (Exception ex)
-        {
-            // Unknown which rebuild runs: abandon every rebuild until a new one starts.
-            log.LogException("Kentico.Xperience.Lucene", "INDEX_REBUILD_ID", ex,
-                $"Could not read the rebuild id of index [{index.IndexName}]. Every rebuild of it is abandoned until a new one starts.");
-            rebuildId = null;
+            return;
         }
 
         try
         {
-            LuceneRebuildAbandonment.Abandon(root, rebuildId);
+            LuceneRebuildAbandonment.Abandon(index.StorageContext.IndexStoragePathRoot, rebuildId);
         }
         catch (Exception ex)
         {
@@ -427,7 +385,7 @@ internal class DefaultLuceneClient : ILuceneClient
         log.LogError(
             "Kentico.Xperience.Lucene",
             "INDEX_REBUILD_ABANDONED",
-            $"Rebuild {(rebuildId is { } id ? id.ToString() : "in progress")} of index [{index.IndexName}] will not be published: a content change could not be written to it. Search keeps the published index. Rebuild the index again.");
+            $"Rebuild {rebuildId} of index [{index.IndexName}] will not be published: a content change could not be written to it. Search keeps the published index. Rebuild the index again.");
     }
 
 
@@ -672,20 +630,8 @@ internal class DefaultLuceneClient : ILuceneClient
             return 0;
         }
 
-        global::Lucene.Net.Facet.FacetsConfig? facetsConfig;
-        try
-        {
-            facetsConfig = serviceProvider.GetRequiredStrategy(index).FacetsConfigFactory();
-        }
-        catch when (target == LuceneWriteTarget.Live)
-        {
-            // The change reaches no generation, so the rebuild in progress must not be published without it.
-            IndexWriteGate.Run(index, () => AbandonRebuild(index));
-            throw;
-        }
-
         // indexing facet requires separate index for toxonomy
-        if (facetsConfig is { } facets)
+        if (serviceProvider.GetRequiredStrategy(index).FacetsConfigFactory() is { } facets)
         {
             return WriteToTargets(index, target, rebuildId, storage => luceneIndexService.UseIndexAndTaxonomyWriter(index, (writer, taxonomyWriter) =>
             {

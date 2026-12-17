@@ -64,27 +64,6 @@ public class WriteFailureTests : StorageFixtureBase
 
 
     [Test]
-    public async Task ContentEvent_FirstRebuildWriteFails_RebuildIsNotPublished()
-    {
-        var rebuildId = instance.StartRebuild(Item("X"));
-        instance.Queue.Insert(0, Update(Item("N")));
-
-        instance.Storage.BreakWrites = model => !model.IsPublished;
-        await instance.ProcessQueue(1);
-        instance.Storage.BreakWrites = null;
-
-        await instance.ProcessQueue();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(instance.PublishedGeneration, Is.Null, "the rebuild without N was not published");
-            Assert.That(instance.Logged("INDEX_WRITE_FAILED"), Is.True);
-            Assert.That(instance.Logged("INDEX_REBUILD_ABANDONED", rebuildId.ToString()), Is.True);
-        });
-    }
-
-
-    [Test]
     public async Task ContentEvent_UnpublishedWriteFails_NextRebuildIsPublished()
     {
         await instance.RebuildAndProcess(Item("Old"));
@@ -147,22 +126,4 @@ public class WriteFailureTests : StorageFixtureBase
     }
 
 
-    [Test]
-    public async Task ContentEvent_PublishedWriteFails_RebuildGetsChangeAndIsPublished()
-    {
-        await instance.RebuildAndProcess(Item("Old"));
-
-        instance.StartRebuild(Item("X"));
-        instance.Queue.Add(Update(Item("N")));
-
-        instance.Storage.BreakWrites = model => model.IsPublished;
-        await instance.ProcessQueue();
-        instance.Storage.BreakWrites = null;
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(instance.Titles(), Is.EqualTo(new[] { "N", "X" }), "the change reached the rebuild");
-            Assert.That(instance.Logged("INDEX_WRITE_FAILED"), Is.True);
-        });
-    }
 }
