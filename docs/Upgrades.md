@@ -20,6 +20,7 @@ Changed behavior:
 - A rebuild isn't published when a content change during it could not be written to the rebuilt index, or when processing was canceled before all its items were indexed. The previous index stays published and an error is logged; rebuild the index again.
 - Whether index operations are replayed to other web farm servers now follows `StorageHelper.IsSharedStorage` instead of `StorageHelper.IsExternalStorage`. This changes behavior only for an index folder mapped to a file system provider registered as shared (`StorageProvider.CreateFileSystemStorageProvider(isSharedStorage: true)`): operations are no longer replayed, and a search cache invalidation is broadcast instead.
 - Two index generations are kept, so index storage takes roughly twice the space.
+- A custom `ILuceneTaskProcessor` receives the same items as in 16.0.1, so a rebuild through it publishes as in 16.0.1: after each queue run that writes rebuild items. Only the default processor keeps the previous index until a rebuild is complete.
 - The Event log shows when a rebuild starts, is published or is replaced by a newer one, and how many of its items failed. At startup, a warning names each index whose last rebuild wasn't published.
 - A horizontally scaled Azure App Service needs the index folder mapped to external storage (recommended) or to a file system provider registered as shared. See [Index Storage](Index-Storage.md#scaled-out-azure-app-service).
 
@@ -30,6 +31,8 @@ Known limits:
 - With storage shared by several instances, a rebuild replaced by a newer one on another instance can still write the batch it is processing to the new rebuild's index. The new rebuild rewrites the same items.
 - Two instances can still write the same shared index folder at the same time for different events.
 - A rebuild still removes documents added only through `ILuceneClient.UpsertRecords`.
+- Until the first rebuild of an index is published, search returns no results, and content changes are written only to the unpublished generation.
+- On Azure Blob Storage and Amazon S3, publishing copies the files of the new generation one by one. A search that opens the index during the copy can fail or see part of it.
 
 ## 16.0.0 -> 16.0.1
 
