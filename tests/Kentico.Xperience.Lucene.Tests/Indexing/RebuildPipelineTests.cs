@@ -673,6 +673,68 @@ public class RebuildPipelineTests : StorageFixtureBase
 
 
     [Test]
+    public async Task ProcessingCanceledBeforeRebuildItemsOfLaterBatch_RebuildIsNotPublished()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var rebuildId = StartRebuild(Item("A1"));
+        var rebuildItem = queue[0];
+        var marker = queue[1];
+        queue.Clear();
+
+        using var cancellation = new CancellationTokenSource();
+        strategy.OnMap = item =>
+        {
+            if (item.Name == "Cancel")
+            {
+                cancellation.Cancel();
+            }
+        };
+
+        // The rebuild item is in the second batch, which is never processed.
+        await Assert.ThatAsync(
+            () => processor.ProcessLuceneTasks([LuceneTestInstance.Update(Item("Cancel")), rebuildItem], cancellation.Token, maximumBatchSize: 1),
+            Throws.InstanceOf<OperationCanceledException>());
+
+        strategy.OnMap = null;
+        await processor.ProcessLuceneTasks([marker], CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Titles(), Is.EqualTo(new[] { "Old" }));
+            Assert.That(instance.Logged("INDEX_REBUILD_FAILED", rebuildId.ToString()), Is.True);
+        });
+    }
+
+
+    [Test]
+    public async Task ProcessingCanceledAfterContentEventInSameBatch_ChangeIsSearchable()
+    {
+        await RebuildAndProcess(Item("Old"));
+        Assert.That(Titles(), Is.EqualTo(new[] { "Old" }), "the searcher is cached before the change");
+
+        StartRebuild(Item("Cancel"));
+        var rebuildItem = queue[0];
+        queue.Clear();
+
+        using var cancellation = new CancellationTokenSource();
+        strategy.OnMap = item =>
+        {
+            if (item.Name == "Cancel")
+            {
+                cancellation.Cancel();
+            }
+        };
+
+        await Assert.ThatAsync(
+            () => processor.ProcessLuceneTasks([LuceneTestInstance.Update(Item("N")), rebuildItem], cancellation.Token),
+            Throws.InstanceOf<OperationCanceledException>());
+
+        Assert.That(Titles(), Is.EqualTo(new[] { "N", "Old" }));
+    }
+
+
+    [Test]
     public async Task ProcessorDecorator_ReceivesNoEndMarkers_AndRebuildIsPublished()
     {
         await RebuildAndProcess(Item("Old"));

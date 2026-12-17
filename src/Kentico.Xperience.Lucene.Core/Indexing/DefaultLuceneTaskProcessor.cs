@@ -24,6 +24,11 @@ internal class LuceneBatchResult
     internal Dictionary<LuceneIndex, Guid?> PublishedIndices { get; set; } = [];
 
     /// <summary>
+    /// Rebuilds whose end-of-rebuild marker this run handled.
+    /// </summary>
+    internal HashSet<Guid> CompletedRebuilds { get; } = [];
+
+    /// <summary>
     /// Indices whose contents were changed in place by this run (upserts/deletes from page publishes,
     /// updates, deletes, ...). Their cached searchers must be invalidated so subsequent searches see the
     /// new commit, even when no new generation is published.
@@ -72,15 +77,26 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
 
         LuceneBatchResult batchResults = new();
 
-        var batches = queueItems.Batch(maximumBatchSize);
+        var items = queueItems as IReadOnlyCollection<LuceneQueueItem> ?? [.. queueItems];
 
-        foreach (var batch in batches)
+        try
         {
-            await ProcessLuceneBatch(batch, batchResults, cancellationToken);
+            foreach (var batch in items.Batch(maximumBatchSize))
+            {
+                await ProcessLuceneBatch(batch, batchResults, cancellationToken);
 
-            // Content changes become visible after their batch, not after the whole run, which can be long when it
-            // also writes many rebuild items.
+                // Content changes become visible after their batch, not after the whole run, which can be long when
+                // it also writes many rebuild items.
+                InvalidateModified(batchResults);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            StopCanceledRebuilds(items, batchResults);
+
+            // Changes written before the cancellation are visible.
             InvalidateModified(batchResults);
+            throw;
         }
 
         foreach (var (index, rebuildId) in batchResults.PublishedIndices)
@@ -118,6 +134,29 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         results.ModifiedIndices.Clear();
     }
 
+    /// <summary>
+    /// After a canceled run: keeps every rebuild with items in the run whose end marker the run did not handle
+    /// from being published (some of its items may not have been processed), and logs the publishes the run skips.
+    /// </summary>
+    private void StopCanceledRebuilds(IReadOnlyCollection<LuceneQueueItem> items, LuceneBatchResult results)
+    {
+        var unfinished = items
+            .Where(x => x.IsRebuildItem && x.RebuildId is { } id && !results.CompletedRebuilds.Contains(id))
+            .Select(x => x.RebuildId!.Value)
+            .Distinct();
+
+        foreach (var id in unfinished)
+        {
+            rebuilds.GetOrAdd(id, _ => new RebuildProgress()).MarkIncomplete();
+        }
+
+        foreach (var (index, rebuildId) in results.PublishedIndices)
+        {
+            eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_FAILED",
+                $"Processing was canceled before index [{index.IndexName}] was published{FormatRebuild(rebuildId)}. Search keeps the previously published index. Rebuild the index again.");
+        }
+    }
+
     private void Publish(LuceneIndex index, Guid? rebuildId, LuceneBatchResult results)
     {
         // A newer rebuild may have started while this run was busy.
@@ -125,6 +164,14 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         {
             LogSuperseded(index, id);
             rebuilds.TryRemove(id, out _);
+            return;
+        }
+
+        // A content change could not be written to it. Throws when that can't be checked: not published then either.
+        if (rebuildId is { } abandonedId && LuceneRebuildAbandonment.IsAbandoned(index.StorageContext.IndexStoragePathRoot, abandonedId))
+        {
+            eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_ABANDONED",
+                $"Rebuild {abandonedId} of index [{index.IndexName}] was not published: a content change could not be written to it. Search keeps the previously published index. Rebuild the index again.");
             return;
         }
 
@@ -162,7 +209,8 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
                     continue;
                 }
 
-                await ProcessIndexGroup(index, [.. group], previousBatchResults, cancellationToken);
+                // Another run (a web farm replay or the queue worker) may be processing items of the same index.
+                await IndexWriteGate.RunProcessingAsync(index, () => ProcessIndexGroup(index, [.. group], previousBatchResults, cancellationToken), cancellationToken);
             }
             catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
             {
@@ -192,54 +240,41 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             return true;
         }
 
-        try
+        // In queue order: a content event queued after a rebuild item of the same item is the newer change, so it
+        // must be written after it.
+        foreach (var segment in SplitByKind(items))
         {
-            // In queue order: a content event queued after a rebuild item of the same item is the newer change,
-            // so it must be written after it.
-            foreach (var segment in SplitByKind(items))
-            {
-                var first = segment[0];
+            var first = segment[0];
 
-                if (first.IsRebuildEnd)
+            if (first.IsRebuildEnd)
+            {
+                foreach (var end in segment)
                 {
-                    foreach (var end in segment)
+                    if (end.RebuildId is null)
                     {
-                        if (end.RebuildId is null)
-                        {
-                            // A rebuild without an id publishes as before.
-                            RequestPublish(index, null, results);
-                        }
-                        else
-                        {
-                            CompleteRebuild(index, end, currentRebuildId.Value, results);
-                        }
+                        // A rebuild without an id publishes as before.
+                        RequestPublish(index, null, results);
+                    }
+                    else
+                    {
+                        CompleteRebuild(index, end, currentRebuildId.Value, results);
                     }
                 }
-                else if (first.IsRebuildItem && first.RebuildId is { } rebuildId)
-                {
-                    await WriteRebuildItems(index, [.. segment.Where(IsCurrent)], LuceneWriteTarget.Rebuild, rebuildId, results, cancellationToken);
-                }
-                else if (first.IsRebuildItem)
-                {
-                    // A rebuild without an id publishes as before: any of its items asks for a publish.
-                    await WriteRebuildItems(index, segment, LuceneWriteTarget.LegacyRebuild, null, results, cancellationToken);
-                    RequestPublish(index, null, results);
-                }
-                else
-                {
-                    await WriteEvents(index, segment, results, cancellationToken);
-                }
             }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // Some items of these rebuilds were not processed: they must not be published without them.
-            foreach (var id in items.Where(x => x.IsRebuildItem && x.RebuildId is not null).Select(x => x.RebuildId!.Value).Distinct())
+            else if (first.IsRebuildItem && first.RebuildId is { } rebuildId)
             {
-                rebuilds.GetOrAdd(id, _ => new RebuildProgress()).MarkIncomplete();
+                await WriteRebuildItems(index, [.. segment.Where(IsCurrent)], LuceneWriteTarget.Rebuild, rebuildId, results, cancellationToken);
             }
-
-            throw;
+            else if (first.IsRebuildItem)
+            {
+                // A rebuild without an id publishes as before: any of its items asks for a publish.
+                await WriteRebuildItems(index, segment, LuceneWriteTarget.LegacyRebuild, null, results, cancellationToken);
+                RequestPublish(index, null, results);
+            }
+            else
+            {
+                await WriteEvents(index, segment, results, cancellationToken);
+            }
         }
     }
 
@@ -393,6 +428,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     private void CompleteRebuild(LuceneIndex index, LuceneQueueItem end, Guid? currentRebuildId, LuceneBatchResult results)
     {
         var rebuildId = end.RebuildId!.Value;
+        results.CompletedRebuilds.Add(rebuildId);
 
         if (currentRebuildId is { } current && current != rebuildId)
         {
@@ -527,7 +563,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
 
         // A custom client only offers the public delete, which removes every language of the item. The scope
         // keeps the target when the client passes the call on to the default client.
-        using var scope = LuceneWriteScope.Begin(target, rebuildId);
+        using var scope = LuceneWriteScope.Begin(index.IndexName, target, rebuildId);
         return await luceneClient.DeleteRecords(items.Select(x => x.ItemGuid.ToString()), index.IndexName);
     }
 
@@ -545,7 +581,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         }
 
         // The scope keeps the target when the client passes the call on to the default client.
-        using var scope = LuceneWriteScope.Begin(target, rebuildId);
+        using var scope = LuceneWriteScope.Begin(index.IndexName, target, rebuildId);
         return await luceneClient.UpsertRecords(documents, index.IndexName, cancellationToken);
     }
 

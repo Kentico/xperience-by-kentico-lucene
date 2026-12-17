@@ -200,7 +200,7 @@ internal class DefaultLuceneClient : ILuceneClient
                 booleanQuery.Add(termQuery, Occur.SHOULD); // Match any of the object IDs
             }
 
-            var scope = LuceneWriteScope.Current;
+            var scope = LuceneWriteScope.For(index.IndexName);
             DeleteDocuments(index, [booleanQuery], scope?.Target ?? LuceneWriteTarget.Live, scope?.RebuildId);
 
             // Direct calls are not batched by the task processor, so make the change visible right away.
@@ -294,7 +294,24 @@ internal class DefaultLuceneClient : ILuceneClient
             primary = context.GetLastGeneration(true);
         }
 
-        int result = write(primary);
+        int result = 0;
+        Exception? primaryFailure = null;
+
+        try
+        {
+            result = write(primary);
+        }
+        catch (Exception ex) when (target == LuceneWriteTarget.Live)
+        {
+            // Still write the rebuild in progress below: it is published later and must have the change.
+            primaryFailure = ex;
+
+            if (!primary.IsPublished)
+            {
+                // Nothing is published yet, so the primary is the rebuild in progress, which now misses the change.
+                AbandonRebuild(index);
+            }
+        }
 
         if (secondary is not null)
         {
@@ -308,47 +325,63 @@ internal class DefaultLuceneClient : ILuceneClient
                     "Kentico.Xperience.Lucene",
                     "INDEX_WRITE_UNPUBLISHED",
                     ex,
-                    $"Could not write to the unpublished generation {secondary.Generation} of index [{index.IndexName}]. The published generation was updated.");
+                    $"Could not write to the unpublished generation {secondary.Generation} of index [{index.IndexName}].");
 
                 // Publishing that generation would lose this change, or bring back a deleted document.
                 AbandonRebuild(index);
             }
         }
 
+        if (primaryFailure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(primaryFailure);
+        }
+
         return result;
     }
 
     /// <summary>
-    /// Stops the rebuild in progress from being published: records a new rebuild id, which replaces it. Search keeps
-    /// the published generation until the index is rebuilt again.
+    /// Stops the rebuild in progress from being published (see <see cref="LuceneRebuildAbandonment"/>). It does not
+    /// change the rebuild id, so the order of rebuilds stays as it is. Search keeps the published generation until
+    /// the index is rebuilt again.
     /// </summary>
     private void AbandonRebuild(LuceneIndex index)
     {
         string root = index.StorageContext.IndexStoragePathRoot;
 
+        Guid? rebuildId;
         try
         {
-            if (LuceneRebuildIdFile.Read(root) is not { } rebuildId)
+            rebuildId = LuceneRebuildIdFile.Read(root);
+            if (rebuildId is null)
             {
                 // A rebuild without an id (from a server that does not send them) can't be stopped this way.
                 return;
             }
-
-            LuceneRebuildIdFile.Write(root, LuceneRebuildIdFile.NewId());
-
-            log.LogError(
-                "Kentico.Xperience.Lucene",
-                "INDEX_REBUILD_ABANDONED",
-                $"Rebuild {rebuildId} of index [{index.IndexName}] will not be published: a content change could not be written to it. Search keeps the published index, which has the change. Rebuild the index again.");
         }
         catch (Exception ex)
         {
-            log.LogException(
-                "Kentico.Xperience.Lucene",
-                "INDEX_REBUILD_ABANDONED",
-                ex,
-                $"Could not stop the rebuild in progress of index [{index.IndexName}], which is missing a content change. Rebuild the index again after it is published.");
+            // Unknown which rebuild runs: abandon every rebuild that started before now.
+            log.LogException("Kentico.Xperience.Lucene", "INDEX_REBUILD_ID", ex,
+                $"Could not read the rebuild id of index [{index.IndexName}]. Every rebuild of it that started before now is abandoned.");
+            rebuildId = null;
         }
+
+        try
+        {
+            LuceneRebuildAbandonment.Abandon(root, rebuildId);
+        }
+        catch (Exception ex)
+        {
+            // Recorded in this process anyway, so this process does not publish it.
+            log.LogException("Kentico.Xperience.Lucene", "INDEX_REBUILD_ABANDONED", ex,
+                $"Could not record the abandoned rebuild of index [{index.IndexName}] in its storage folder. This process still does not publish it.");
+        }
+
+        log.LogError(
+            "Kentico.Xperience.Lucene",
+            "INDEX_REBUILD_ABANDONED",
+            $"Rebuild {(rebuildId is { } id ? id.ToString() : "in progress")} of index [{index.IndexName}] will not be published: a content change could not be written to it. Search keeps the published index. Rebuild the index again.");
     }
 
 
@@ -473,8 +506,20 @@ internal class DefaultLuceneClient : ILuceneClient
                 );
             }
 
+            string root = luceneIndex.StorageContext.IndexStoragePathRoot;
+
+            // A reset of a newer rebuild from another server may have run while this thread waited for the gate.
+            // Every server keeps the newer rebuild, so this one is not started here either.
+            if (LuceneRebuildIdFile.Read(root) is { } current && LuceneRebuildIdFile.IsNewer(current, rebuildId))
+            {
+                log.LogInformation("Kentico.Xperience.Lucene", "INDEX_REBUILD_SUPERSEDED",
+                    $"Rebuild {rebuildId} of index [{luceneIndex.IndexName}] was not started: the newer rebuild {current} already started.");
+                return;
+            }
+
             // The id first: a rebuild that checks it from now on stops, before the reset replaces its generation.
-            LuceneRebuildIdFile.Write(luceneIndex.StorageContext.IndexStoragePathRoot, rebuildId);
+            LuceneRebuildIdFile.Write(root, rebuildId);
+            LuceneRebuildAbandonment.Clear(root);
             luceneIndexService.ResetIndex(luceneIndex);
         });
 
@@ -561,7 +606,7 @@ internal class DefaultLuceneClient : ILuceneClient
             return Task.FromResult(0);
         }
 
-        var scope = LuceneWriteScope.Current;
+        var scope = LuceneWriteScope.For(index.IndexName);
         int result = UpsertDocuments(index, documents, scope?.Target ?? LuceneWriteTarget.Live, scope?.RebuildId);
 
         // Direct calls are not batched by the task processor, so make the change visible right away.

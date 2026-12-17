@@ -1,3 +1,5 @@
+using Kentico.Xperience.Lucene.Core.Indexing;
+
 using static Kentico.Xperience.Lucene.Tests.Indexing.GenerationStorageStrategyStorageTests;
 using static Kentico.Xperience.Lucene.Tests.Indexing.LuceneTestInstance;
 
@@ -56,12 +58,53 @@ public class WriteFailureTests : StorageFixtureBase
             Assert.That(instance.Titles(), Is.EqualTo(new[] { "N", "Old" }), "the rebuild without N was not published");
             Assert.That(instance.Logged("INDEX_WRITE_UNPUBLISHED"), Is.True);
             Assert.That(instance.Logged("INDEX_REBUILD_ABANDONED", rebuildId.ToString()), Is.True);
+            Assert.That(LuceneRebuildIdFile.Read(instance.IndexRoot), Is.EqualTo(rebuildId), "abandoning does not change the rebuild order");
         });
     }
 
 
     [Test]
-    public async Task ContentEvent_PublishedWriteFails_RebuildItemsInSameBatchArePublished()
+    public async Task ContentEvent_FirstRebuildWriteFails_RebuildIsNotPublished()
+    {
+        var rebuildId = instance.StartRebuild(Item("X"));
+        instance.Queue.Insert(0, Update(Item("N")));
+
+        instance.Storage.BreakWrites = model => !model.IsPublished;
+        await instance.ProcessQueue(1);
+        instance.Storage.BreakWrites = null;
+
+        await instance.ProcessQueue();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(instance.PublishedGeneration, Is.Null, "the rebuild without N was not published");
+            Assert.That(instance.Logged("INDEX_WRITE_FAILED"), Is.True);
+            Assert.That(instance.Logged("INDEX_REBUILD_ABANDONED", rebuildId.ToString()), Is.True);
+        });
+    }
+
+
+    [Test]
+    public async Task ContentEvent_UnpublishedWriteFails_NextRebuildIsPublished()
+    {
+        await instance.RebuildAndProcess(Item("Old"));
+
+        instance.StartRebuild(Item("X"));
+        instance.Queue.Insert(0, Update(Item("N")));
+
+        instance.Storage.BreakWrites = model => !model.IsPublished;
+        await instance.ProcessQueue(1);
+        instance.Storage.BreakWrites = null;
+        await instance.ProcessQueue();
+
+        await instance.RebuildAndProcess(Item("Y"));
+
+        Assert.That(instance.Titles(), Is.EqualTo(new[] { "Y" }));
+    }
+
+
+    [Test]
+    public async Task ContentEvent_PublishedWriteFails_RebuildGetsChangeAndIsPublished()
     {
         await instance.RebuildAndProcess(Item("Old"));
 
@@ -74,7 +117,7 @@ public class WriteFailureTests : StorageFixtureBase
 
         Assert.Multiple(() =>
         {
-            Assert.That(instance.Titles(), Is.EqualTo(new[] { "X" }));
+            Assert.That(instance.Titles(), Is.EqualTo(new[] { "N", "X" }), "the change reached the rebuild");
             Assert.That(instance.Logged("INDEX_WRITE_FAILED"), Is.True);
         });
     }

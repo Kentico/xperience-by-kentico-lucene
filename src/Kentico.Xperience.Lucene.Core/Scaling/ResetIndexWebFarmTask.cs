@@ -82,6 +82,7 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
         if (RebuildId is { } id)
         {
             LuceneRebuildIdFile.Write(root, id);
+            LuceneRebuildAbandonment.Clear(root);
         }
 
         luceneIndexService.ResetIndex(luceneIndex);

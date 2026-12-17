@@ -199,4 +199,4 @@ Each index is stored as generations: folders named `i-g<generation>-p_<published
 
 A rebuild keeps the published generation, so search keeps returning the previous results while the rebuild runs. It removes every other generation, writes the new one, and publishes it when all its items are processed. Content updates during a rebuild go to both the published and the new generation.
 
-Because two generations are kept, **index storage takes roughly twice the size of one index**. The index folder also holds a small `rebuild-id.txt` file with the id of the newest rebuild. Don't delete it while a rebuild runs.
+Because two generations are kept, **index storage takes roughly twice the size of one index**. The index folder also holds a small `rebuild-id.txt` file with the id of the newest rebuild, and, after a content change could not be written to a rebuild, a `rebuild-abandoned.txt` file with that rebuild's id. Don't delete them while a rebuild runs.

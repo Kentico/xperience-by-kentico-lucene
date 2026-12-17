@@ -15,8 +15,9 @@ internal sealed class LuceneWriteScope : IDisposable
     private readonly LuceneWriteScope? previous;
 
 
-    private LuceneWriteScope(LuceneWriteTarget target, Guid? rebuildId)
+    private LuceneWriteScope(string indexName, LuceneWriteTarget target, Guid? rebuildId)
     {
+        IndexName = indexName;
         Target = target;
         RebuildId = rebuildId;
         previous = current.Value;
@@ -24,14 +25,24 @@ internal sealed class LuceneWriteScope : IDisposable
     }
 
 
+    /// <summary>
+    /// The index the scope applies to. Calls for other indexes write to <see cref="LuceneWriteTarget.Live"/>.
+    /// </summary>
+    internal string IndexName { get; }
+
     internal LuceneWriteTarget Target { get; }
 
     internal Guid? RebuildId { get; }
 
-    internal static LuceneWriteScope? Current => current.Value;
+    /// <summary>
+    /// The scope for a write to <paramref name="indexName"/>, or <see langword="null"/> when there is none or the
+    /// current scope applies to another index.
+    /// </summary>
+    internal static LuceneWriteScope? For(string indexName) =>
+        current.Value is { } scope && string.Equals(scope.IndexName, indexName, StringComparison.OrdinalIgnoreCase) ? scope : null;
 
 
-    internal static LuceneWriteScope Begin(LuceneWriteTarget target, Guid? rebuildId) => new(target, rebuildId);
+    internal static LuceneWriteScope Begin(string indexName, LuceneWriteTarget target, Guid? rebuildId) => new(indexName, target, rebuildId);
 
 
     public void Dispose() => current.Value = previous;
