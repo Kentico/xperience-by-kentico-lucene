@@ -15,6 +15,13 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
     public string? IndexName { get; set; }
     public string? CreatorName { get; set; }
 
+    /// <summary>
+    /// The id of the rebuild that reset the index. Each server writes it to its own copy of the index, so the
+    /// rebuild items replayed to it pass its rebuild id check. <see langword="null"/> when the task comes from
+    /// a server that does not send rebuild ids; the reset then works as before.
+    /// </summary>
+    public Guid? RebuildId { get; set; }
+
     public ResetIndexWebFarmTask()
     {
         eventLog = Service.Resolve<IEventLogService>();
@@ -31,8 +38,8 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
         var luceneIndex = luceneIndexManager.GetRequiredIndex(IndexName!);
 
         // Drop this server's cached searcher before the reset and wait for in-flight searches to release it -
-        // retention renames the previous generation, which fails while a cached reader holds handles inside
-        // its folder. Invalidated locally only: every server runs this task itself.
+        // the reset moves older generations to the trash, which fails while a cached reader holds handles
+        // inside a folder. Invalidated locally only: every server runs this task itself.
         if (!searcherProvider.InvalidateAndWait(luceneIndex.IndexName, LuceneIndexSearcherProvider.ReaderReleaseTimeout))
         {
             eventLog.LogWarning("Lucene Reset Index Task", $"{nameof(ResetIndexWebFarmTask)}.{nameof(ExecuteTask)}",
@@ -40,5 +47,10 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
         }
 
         luceneIndexService.ResetIndex(luceneIndex);
+
+        if (RebuildId is { } rebuildId)
+        {
+            LuceneRebuildIdFile.Write(luceneIndex.StorageContext.IndexStoragePathRoot, rebuildId);
+        }
     }
 }

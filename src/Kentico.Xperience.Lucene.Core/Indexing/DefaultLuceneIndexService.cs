@@ -81,9 +81,13 @@ public class DefaultLuceneIndexService(IHostEnvironment hostEnvironment) : ILuce
     }
 
 
+    /// <remarks>
+    /// Keeps the newest published generation, so search keeps serving it until the rebuild publishes the new
+    /// one, and removes every other generation. Then creates the next, empty, unpublished generation.
+    /// </remarks>
     public void ResetIndex(LuceneIndex index)
     {
-        index.StorageContext.EnforceRetentionPolicy();
+        index.StorageContext.RemoveAllButNewestPublished();
         UseWriter(index, (IndexWriter writer) => true, index.StorageContext.GetNextGeneration(), OpenMode.CREATE);
     }
 }

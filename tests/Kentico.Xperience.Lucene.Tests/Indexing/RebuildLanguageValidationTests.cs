@@ -146,6 +146,10 @@ public class RebuildLanguageValidationTests : UnitTests
             indexManager,
             webFarmService,
             new LuceneSearchCacheInvalidator(new LuceneIndexSearcherProvider(), webFarmService),
-            Options.Create(new LuceneSearchOptions()));
+            Options.Create(new LuceneSearchOptions()))
+        {
+            // The queue worker needs the application's services; these tests check the reset only.
+            EnqueueItem = _ => { }
+        };
     }
 }
