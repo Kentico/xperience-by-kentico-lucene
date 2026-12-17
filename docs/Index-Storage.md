@@ -17,7 +17,7 @@ When external storage is configured:
 
 - Index data **persists across deployments and instance restarts**.
 - All application instances **share the same index files** — no duplication.
-- Index operations are **not replicated** with web farm tasks (the system detects external storage). Only a small invalidation task is sent so other instances reopen the changed index. See [Auto-Scaling](Auto-Scaling.md).
+- Index operations are **not replicated** with web farm tasks (the integration checks `StorageHelper.IsSharedStorage` for the index folder). Only a small invalidation task is sent so other instances reopen the changed index. See [Auto-Scaling](Auto-Scaling.md).
 - There is **no need for reindexing** after deployment.
 
 ### Using Automatic Storage Path Mapping
@@ -170,4 +170,15 @@ When no external storage is configured, indexes are stored on the local file sys
 Limitations of local storage:
 
 - **Index data is lost on deployment or restart** in environments without persistent disk storage (e.g., [Kentico Xperience SaaS](https://docs.kentico.com/x/saas_overview_xp)).
-- **Each instance maintains its own copy** of the index in multi-instance deployments, requiring web farm synchronization.
+- **Separate servers each keep their own copy** of the index, and web farm tasks replay every index operation to each server. This works only when every instance has its own disk.
+- **A horizontally scaled Azure App Service is not supported** without external storage for the index folder. Scaled-out App Service instances share the same local file system, so they all write the same index folder while each also replays the others' operations. Map the index folder to external storage (see above) before you scale out.
+
+A file system folder that several servers share (for example a network share) is supported when it is mapped to a file system storage provider registered as shared, `StorageProvider.CreateFileSystemStorageProvider(isSharedStorage: true)`. Index operations are then not replayed, as for external storage.
+
+## Disk Space and Generations
+
+Each index is stored as generations: folders named `i-g<generation>-p_<published>` (and `_taxonomy` folders for facets). Search reads the newest published generation.
+
+A rebuild keeps the published generation, so search keeps returning the previous results while the rebuild runs. It removes every other generation, writes the new one, and publishes it when all its items are processed. Content updates during a rebuild go to both the published and the new generation.
+
+Because two generations are kept, **index storage takes roughly twice the size of one index**. The index folder also holds a small `rebuild-id.txt` file with the id of the newest rebuild. Don't delete it while a rebuild runs.
