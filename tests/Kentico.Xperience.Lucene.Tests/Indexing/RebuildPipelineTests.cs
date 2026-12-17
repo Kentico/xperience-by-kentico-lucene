@@ -735,6 +735,23 @@ public class RebuildPipelineTests : StorageFixtureBase
 
 
     [Test]
+    public async Task ProcessorDecorator_EmptyRebuild_IsPublished()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        StartRebuild();
+        var decorator = new RecordingProcessor(processor);
+        await instance.ProcessQueueWith(decorator);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(decorator.Received, Is.Empty, "the custom processor gets no end markers");
+            Assert.That(Titles(), Is.Empty);
+        });
+    }
+
+
+    [Test]
     public async Task ProcessorDecorator_ReceivesNoEndMarkers_AndRebuildIsPublished()
     {
         await RebuildAndProcess(Item("Old"));
@@ -744,7 +761,7 @@ public class RebuildPipelineTests : StorageFixtureBase
         queue.Clear();
 
         var decorator = new RecordingProcessor(processor);
-        await LuceneQueueWorker.ReplayAndProcess(items, decorator, instance.WebFarmService, _ => false);
+        await LuceneQueueWorker.ReplayAndProcess(items, decorator, instance.WebFarmService, _ => false, () => instance.DefaultProcessor);
 
         Assert.Multiple(() =>
         {

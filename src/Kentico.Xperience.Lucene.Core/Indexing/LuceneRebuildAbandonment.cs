@@ -63,6 +63,17 @@ internal static class LuceneRebuildAbandonment
 
 
     /// <summary>
+    /// Indicates whether the rebuild in progress was abandoned, for a publish that carries no rebuild id:
+    /// <paramref name="currentRebuildId"/> is the id in the rebuild id file, or <see langword="null"/> when there is
+    /// none or it could not be read. Then any abandonment recorded in this process counts.
+    /// </summary>
+    internal static bool IsCurrentAbandoned(string indexStoragePathRoot, Guid? currentRebuildId) =>
+        currentRebuildId is { } id
+            ? IsAbandoned(indexStoragePathRoot, id)
+            : abandoned.ContainsKey(Key(indexStoragePathRoot));
+
+
+    /// <summary>
     /// Forgets the abandonment recorded in this process. Called when a new rebuild starts: it replaces the abandoned one.
     /// </summary>
     internal static void Clear(string indexStoragePathRoot) => abandoned.TryRemove(Key(indexStoragePathRoot), out _);

@@ -104,6 +104,50 @@ public class WriteFailureTests : StorageFixtureBase
 
 
     [Test]
+    public async Task ProcessorDecorator_RebuildWriteFails_RebuildIsNotPublishedLater()
+    {
+        await instance.RebuildAndProcess(Item("Old"));
+        var decorator = new RecordingProcessor(instance.Processor);
+
+        instance.StartRebuild(Item("X1"), Item("X2"));
+
+        instance.Storage.BreakWrites = model => !model.IsPublished;
+        await instance.ProcessQueueWith(decorator, 1);
+        instance.Storage.BreakWrites = null;
+
+        await instance.ProcessQueueWith(decorator);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(instance.Titles(), Is.EqualTo(new[] { "Old" }), "the rebuild without X1 was not published");
+            Assert.That(instance.Logged("INDEX_REBUILD_ABANDONED"), Is.True);
+        });
+
+        await instance.RebuildAndProcess(Item("Y"));
+        Assert.That(instance.Titles(), Is.EqualTo(new[] { "Y" }), "a new rebuild is published");
+    }
+
+
+    [Test]
+    public async Task ProcessorDecorator_ContentEventUnpublishedWriteFails_RebuildIsNotPublished()
+    {
+        await instance.RebuildAndProcess(Item("Old"));
+        var decorator = new RecordingProcessor(instance.Processor);
+
+        instance.StartRebuild(Item("X"));
+        instance.Queue.Insert(0, Update(Item("N")));
+
+        instance.Storage.BreakWrites = model => !model.IsPublished;
+        await instance.ProcessQueueWith(decorator, 1);
+        instance.Storage.BreakWrites = null;
+
+        await instance.ProcessQueueWith(decorator);
+
+        Assert.That(instance.Titles(), Is.EqualTo(new[] { "N", "Old" }), "the rebuild without N was not published");
+    }
+
+
+    [Test]
     public async Task ContentEvent_PublishedWriteFails_RebuildGetsChangeAndIsPublished()
     {
         await instance.RebuildAndProcess(Item("Old"));

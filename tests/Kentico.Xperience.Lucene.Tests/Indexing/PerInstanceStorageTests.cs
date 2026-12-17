@@ -131,7 +131,7 @@ public class PerInstanceStorageTests : StorageFixtureBase
         // Content events from the old server work as before, but the delete is now scoped to the language.
         var guid = Guid.NewGuid();
         b.Execute(LegacyItems(Item("M en", "en", guid), Item("M cs", "cs", guid)));
-        b.Execute(new ProcessLuceneTasksWebFarmTask(b.Log, b.Processor)
+        b.Execute(new ProcessLuceneTasksWebFarmTask(b.Log, b.Processor, () => b.DefaultProcessor)
         {
             CreatorName = "Old server",
             LuceneReusableQueueItems = [new() { ItemToIndex = Item("M cs", "cs", guid), TaskType = LuceneTaskType.DELETE, IndexName = IndexName }],
@@ -188,7 +188,7 @@ public class PerInstanceStorageTests : StorageFixtureBase
     /// A replay task as a 16.0.1 server sends it: rebuild items without ids, no end-marker list.
     /// </summary>
     private ProcessLuceneTasksWebFarmTask LegacyItems(params IndexEventReusableItemModel[] items) =>
-        new(b.Log, b.Processor)
+        new(b.Log, b.Processor, () => b.DefaultProcessor)
         {
             CreatorName = "Old server",
             LuceneReusableQueueItems = [.. items.Select(item => new LuceneQueueItemDto<IndexEventReusableItemModel>

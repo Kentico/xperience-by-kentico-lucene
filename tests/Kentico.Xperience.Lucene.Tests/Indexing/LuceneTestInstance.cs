@@ -104,7 +104,8 @@ internal sealed class LuceneTestInstance : IDisposable
 
         serviceProvider = services;
         invalidator = cacheInvalidator;
-        Processor = CreateProcessor(Client);
+        DefaultProcessor = CreateProcessor(Client);
+        Processor = DefaultProcessor;
     }
 
 
@@ -132,6 +133,9 @@ internal sealed class LuceneTestInstance : IDisposable
     public DefaultLuceneClient Client { get; }
     public DefaultLuceneTaskProcessor Processor { get; set; }
 
+    /// <summary>The default task processor of this instance, as registered next to a custom one.</summary>
+    public DefaultLuceneTaskProcessor DefaultProcessor { get; }
+
     /// <summary>The in-memory indexing queue of this instance.</summary>
     public List<LuceneQueueItem> Queue { get; } = [];
 
@@ -158,12 +162,19 @@ internal sealed class LuceneTestInstance : IDisposable
     /// Runs the queue worker once over all queued items, or the first <paramref name="count"/>: replays them to the
     /// other servers where the storage needs it, then processes them here.
     /// </summary>
-    public async Task ProcessQueue(int? count = null)
+    public Task ProcessQueue(int? count = null) => ProcessQueueWith(Processor, count);
+
+
+    /// <summary>
+    /// Runs the queue worker once, as <see cref="ProcessQueue"/>, with <paramref name="processor"/> registered as the
+    /// task processor.
+    /// </summary>
+    public async Task ProcessQueueWith(ILuceneTaskProcessor processor, int? count = null)
     {
         var items = Queue.Take(count ?? Queue.Count).ToList();
         Queue.RemoveRange(0, items.Count);
 
-        await LuceneQueueWorker.ReplayAndProcess(items, Processor, WebFarmService, _ => LuceneQueueWorker.IsSharedStoragePath(IndexRoot));
+        await LuceneQueueWorker.ReplayAndProcess(items, processor, WebFarmService, _ => LuceneQueueWorker.IsSharedStoragePath(IndexRoot), () => DefaultProcessor);
     }
 
 
@@ -199,7 +210,7 @@ internal sealed class LuceneTestInstance : IDisposable
                 }.ExecuteTask();
                 break;
             case ProcessLuceneTasksWebFarmTask process:
-                new ProcessLuceneTasksWebFarmTask(Log, Processor)
+                new ProcessLuceneTasksWebFarmTask(Log, Processor, () => DefaultProcessor)
                 {
                     CreatorName = process.CreatorName,
                     LuceneWebPageQueueItems = process.LuceneWebPageQueueItems,

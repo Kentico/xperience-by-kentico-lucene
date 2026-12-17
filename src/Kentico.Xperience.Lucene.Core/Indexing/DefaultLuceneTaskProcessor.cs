@@ -167,11 +167,16 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             return;
         }
 
-        // A content change could not be written to it. Throws when that can't be checked: not published then either.
-        if (rebuildId is { } abandonedId && LuceneRebuildAbandonment.IsAbandoned(index.StorageContext.IndexStoragePathRoot, abandonedId))
+        // A content change or a batch of items could not be written to it. Throws when that can't be checked: not
+        // published then either.
+        string root = index.StorageContext.IndexStoragePathRoot;
+        bool abandoned = rebuildId is { } checkedId
+            ? LuceneRebuildAbandonment.IsAbandoned(root, checkedId)
+            : LuceneRebuildAbandonment.IsCurrentAbandoned(root, ReadRebuildId(index));
+        if (abandoned)
         {
             eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_ABANDONED",
-                $"Rebuild {abandonedId} of index [{index.IndexName}] was not published: a content change could not be written to it. Search keeps the previously published index. Rebuild the index again.");
+                $"The rebuild of index [{index.IndexName}]{FormatRebuild(rebuildId)} was not published: a change could not be written to it. Search keeps the previously published index. Rebuild the index again.");
             return;
         }
 
@@ -267,9 +272,16 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             }
             else if (first.IsRebuildItem)
             {
-                // A rebuild without an id publishes as before: any of its items asks for a publish.
-                await WriteRebuildItems(index, segment, LuceneWriteTarget.LegacyRebuild, null, results, cancellationToken);
-                RequestPublish(index, null, results);
+                // A rebuild without an id publishes as before: any of its items asks for a publish. When its items
+                // could not be written, it must not be published without them.
+                if (await WriteRebuildItems(index, segment, LuceneWriteTarget.LegacyRebuild, null, results, cancellationToken))
+                {
+                    RequestPublish(index, null, results);
+                }
+                else
+                {
+                    AbandonLegacyRebuild(index);
+                }
             }
             else
             {
@@ -357,13 +369,31 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     }
 
     /// <summary>
-    /// Writes the items of one rebuild to its unpublished generation, counting the items that fail.
+    /// Stops the rebuild in progress, whose items carry no id, from being published.
     /// </summary>
-    private async Task WriteRebuildItems(LuceneIndex index, List<LuceneQueueItem> rebuildItems, LuceneWriteTarget target, Guid? rebuildId, LuceneBatchResult results, CancellationToken cancellationToken)
+    private void AbandonLegacyRebuild(LuceneIndex index)
+    {
+        try
+        {
+            LuceneRebuildAbandonment.Abandon(index.StorageContext.IndexStoragePathRoot, ReadRebuildId(index));
+        }
+        catch (Exception ex)
+        {
+            // Recorded in this process anyway.
+            eventLogService.LogException(EVENT_SOURCE, "INDEX_REBUILD_ABANDONED", ex,
+                $"Could not record the abandoned rebuild of index [{index.IndexName}] in its storage folder. This process still does not publish it.");
+        }
+    }
+
+    /// <summary>
+    /// Writes the items of one rebuild to its unpublished generation, counting the items that fail. Returns
+    /// <see langword="false"/> when the documents could not be written.
+    /// </summary>
+    private async Task<bool> WriteRebuildItems(LuceneIndex index, List<LuceneQueueItem> rebuildItems, LuceneWriteTarget target, Guid? rebuildId, LuceneBatchResult results, CancellationToken cancellationToken)
     {
         if (rebuildItems.Count == 0)
         {
-            return;
+            return true;
         }
 
         var progress = rebuildId is { } id ? rebuilds.GetOrAdd(id, _ => new RebuildProgress()) : null;
@@ -398,7 +428,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         {
             // A newer rebuild started after this batch began: these items are not part of it.
             LogSuperseded(index, ex.RebuildId);
-            return;
+            return true;
         }
         catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
         {
@@ -406,10 +436,14 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             failed += upserts.Count + deletes.Count;
             eventLogService.LogException(EVENT_SOURCE, "INDEX_REBUILD_WRITE_FAILED", ex,
                 $"Could not write {upserts.Count + deletes.Count} rebuild items to index [{index.IndexName}].");
+            progress?.AddFailed(failed);
+            LogFailedItems(index, failed, rebuildItems.Count);
+            return false;
         }
 
         progress?.AddFailed(failed);
         LogFailedItems(index, failed, rebuildItems.Count);
+        return true;
     }
 
     private void LogFailedItems(LuceneIndex index, int failed, int total)

@@ -9,6 +9,7 @@ internal class ProcessLuceneTasksWebFarmTask : WebFarmTaskBase
 {
     private readonly IEventLogService eventLog;
     private readonly ILuceneTaskProcessor luceneTaskProcessor;
+    private readonly Func<DefaultLuceneTaskProcessor?> defaultProcessor;
     public string? CreatorName { get; set; }
     public List<LuceneQueueItemDto<IndexEventWebPageItemModel>>? LuceneWebPageQueueItems { get; set; }
     public List<LuceneQueueItemDto<IndexEventReusableItemModel>>? LuceneReusableQueueItems { get; set; }
@@ -20,14 +21,15 @@ internal class ProcessLuceneTasksWebFarmTask : WebFarmTaskBase
     public List<LuceneRebuildEndDto>? LuceneRebuildEndItems { get; set; }
 
     public ProcessLuceneTasksWebFarmTask()
-        : this(Service.Resolve<IEventLogService>(), Service.Resolve<ILuceneTaskProcessor>())
+        : this(Service.Resolve<IEventLogService>(), Service.Resolve<ILuceneTaskProcessor>(), LuceneQueueWorker.ResolveDefaultProcessor)
     {
     }
 
-    internal ProcessLuceneTasksWebFarmTask(IEventLogService eventLog, ILuceneTaskProcessor luceneTaskProcessor)
+    internal ProcessLuceneTasksWebFarmTask(IEventLogService eventLog, ILuceneTaskProcessor luceneTaskProcessor, Func<DefaultLuceneTaskProcessor?> defaultProcessor)
     {
         this.eventLog = eventLog;
         this.luceneTaskProcessor = luceneTaskProcessor;
+        this.defaultProcessor = defaultProcessor;
     }
 
     public override void ExecuteTask()
@@ -35,7 +37,7 @@ internal class ProcessLuceneTasksWebFarmTask : WebFarmTaskBase
         string message = $"Server {SystemContext.ServerName} is processing a Process Lucene Tasks task from creator {CreatorName}";
         eventLog.LogInformation("Lucene Process Lucene Tasks Task", "Execute", message);
 
-        luceneTaskProcessor.ProcessLuceneTasks(LuceneQueueWorker.ForProcessor(ToQueueItems(), luceneTaskProcessor), CancellationToken.None).GetAwaiter().GetResult();
+        LuceneQueueWorker.Process(ToQueueItems(), luceneTaskProcessor, defaultProcessor).GetAwaiter().GetResult();
     }
 
     internal List<LuceneQueueItem> ToQueueItems()

@@ -270,7 +270,7 @@ internal class DefaultLuceneClient : ILuceneClient
         // The id was checked when the batch started; a rebuild may have started since.
         if (target == LuceneWriteTarget.Rebuild
             && rebuildId is { } id
-            && LuceneRebuildIdFile.Read(context.IndexStoragePathRoot) is { } current
+            && TryReadRebuildId(index) is { } current
             && current != id)
         {
             throw new RebuildSupersededException(id);
@@ -338,6 +338,24 @@ internal class DefaultLuceneClient : ILuceneClient
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Reads the id of the newest rebuild of the index, or <see langword="null"/> when there is none or it can't be
+    /// read: as in the task processor, a passing read error does not drop the batch of a rebuild.
+    /// </summary>
+    private Guid? TryReadRebuildId(LuceneIndex index)
+    {
+        try
+        {
+            return LuceneRebuildIdFile.Read(index.StorageContext.IndexStoragePathRoot);
+        }
+        catch (Exception ex)
+        {
+            log.LogException("Kentico.Xperience.Lucene", "INDEX_REBUILD_ID", ex,
+                $"Could not read the rebuild id of index [{index.IndexName}]. The rebuild items are written without checking it.");
+            return null;
+        }
     }
 
     /// <summary>
