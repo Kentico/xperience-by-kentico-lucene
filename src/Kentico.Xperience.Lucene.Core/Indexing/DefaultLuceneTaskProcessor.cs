@@ -94,14 +94,20 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             {
                 try
                 {
-                    // No reset or write of this process can run between the rebuild id check and the publish.
-                    IndexWriteGate.Run(index, () =>
+                    // After any batch of this index another run is processing, so its cancellation or failure is
+                    // recorded first. No reset or write of this process can run between the rebuild id check and the
+                    // publish.
+                    await IndexWriteGate.RunProcessingAsync(index, () =>
                     {
-                        // A strategy need not observe the token, and the gate may have been held by a write: do not
-                        // publish after a cancellation.
-                        cancellationToken.ThrowIfCancellationRequested();
-                        Publish(index, rebuildId, batchResults);
-                    });
+                        IndexWriteGate.Run(index, () =>
+                        {
+                            // A strategy need not observe the token, and the gates may have been held: do not publish
+                            // after a cancellation.
+                            cancellationToken.ThrowIfCancellationRequested();
+                            Publish(index, rebuildId, batchResults);
+                        });
+                        return Task.CompletedTask;
+                    }, cancellationToken);
                 }
                 catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
                 {

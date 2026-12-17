@@ -34,7 +34,13 @@ internal static class LuceneRebuildAbandonment
     /// every rebuild until a new one starts.
     /// </summary>
     /// <exception cref="Exception">The file could not be written. The rebuild is still abandoned in this process.</exception>
-    internal static void Abandon(string indexStoragePathRoot, Guid? rebuildId)
+    internal static void Abandon(string indexStoragePathRoot, Guid? rebuildId) =>
+        // With resets, writes and publishes of the index: no other thread of this process reads or replaces the file
+        // between the read and the write below.
+        IndexWriteGate.Run(indexStoragePathRoot, () => AbandonInGate(indexStoragePathRoot, rebuildId));
+
+
+    private static void AbandonInGate(string indexStoragePathRoot, Guid? rebuildId)
     {
         abandoned.AddOrUpdate(
             Key(indexStoragePathRoot),
