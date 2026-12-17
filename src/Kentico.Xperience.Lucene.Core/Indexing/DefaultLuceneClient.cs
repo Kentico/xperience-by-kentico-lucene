@@ -279,19 +279,28 @@ internal class DefaultLuceneClient : ILuceneClient
         IndexStorageModel primary;
         IndexStorageModel? secondary = null;
 
-        if (target == LuceneWriteTarget.Live && context.TryGetPublishedIndex() is { } published)
+        try
         {
-            primary = published;
-            secondary = context.TryGetUnpublishedIndex();
+            if (target == LuceneWriteTarget.Live && context.TryGetPublishedIndex() is { } published)
+            {
+                primary = published;
+                secondary = context.TryGetUnpublishedIndex();
+            }
+            else if (target == LuceneWriteTarget.Rebuild)
+            {
+                primary = context.GetNextOrOpenNextGeneration();
+            }
+            else
+            {
+                // Nothing published yet, or a rebuild item without an id: the newest generation, as before.
+                primary = context.GetLastGeneration(true);
+            }
         }
-        else if (target == LuceneWriteTarget.Rebuild)
+        catch when (target == LuceneWriteTarget.Live)
         {
-            primary = context.GetNextOrOpenNextGeneration();
-        }
-        else
-        {
-            // Nothing published yet, or a rebuild item without an id: the newest generation, as before.
-            primary = context.GetLastGeneration(true);
+            // Unknown whether the change reached a rebuild in progress: it must not be published without it.
+            AbandonRebuild(index);
+            throw;
         }
 
         int result = 0;
@@ -387,18 +396,15 @@ internal class DefaultLuceneClient : ILuceneClient
         Guid? rebuildId;
         try
         {
+            // No id: a rebuild from a server that does not send them. Then every rebuild is abandoned until a new
+            // one starts, which records an id.
             rebuildId = LuceneRebuildIdFile.Read(root);
-            if (rebuildId is null)
-            {
-                // A rebuild without an id (from a server that does not send them) can't be stopped this way.
-                return;
-            }
         }
         catch (Exception ex)
         {
-            // Unknown which rebuild runs: abandon every rebuild that started before now.
+            // Unknown which rebuild runs: abandon every rebuild until a new one starts.
             log.LogException("Kentico.Xperience.Lucene", "INDEX_REBUILD_ID", ex,
-                $"Could not read the rebuild id of index [{index.IndexName}]. Every rebuild of it that started before now is abandoned.");
+                $"Could not read the rebuild id of index [{index.IndexName}]. Every rebuild of it is abandoned until a new one starts.");
             rebuildId = null;
         }
 

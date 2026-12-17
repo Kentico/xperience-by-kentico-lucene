@@ -90,8 +90,30 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
                 InvalidateModified(batchResults);
             }
 
-            // A strategy need not observe the token: do not publish after a cancellation either.
-            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var (index, rebuildId) in batchResults.PublishedIndices.ToList())
+            {
+                try
+                {
+                    // No reset or write of this process can run between the rebuild id check and the publish.
+                    IndexWriteGate.Run(index, () =>
+                    {
+                        // A strategy need not observe the token, and the gate may have been held by a write: do not
+                        // publish after a cancellation.
+                        cancellationToken.ThrowIfCancellationRequested();
+                        Publish(index, rebuildId, batchResults);
+                    });
+                }
+                catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
+                {
+                    // Keep publishing the remaining indexes - one locked folder must not leave the others
+                    // unpublished as well.
+                    eventLogService.LogException(nameof(DefaultLuceneTaskProcessor), nameof(ProcessLuceneTasks), ex,
+                        $"Could not publish index '{index.IndexName}'.");
+                }
+
+                // Handled: not reported as skipped if a later publish is canceled.
+                batchResults.PublishedIndices.Remove(index);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -100,22 +122,6 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             // Changes written before the cancellation are visible.
             InvalidateModified(batchResults);
             throw;
-        }
-
-        foreach (var (index, rebuildId) in batchResults.PublishedIndices)
-        {
-            try
-            {
-                // No reset or write of this process can run between the rebuild id check and the publish.
-                IndexWriteGate.Run(index, () => Publish(index, rebuildId, batchResults));
-            }
-            catch (Exception ex)
-            {
-                // Keep publishing the remaining indexes - one locked folder must not leave the others
-                // unpublished as well.
-                eventLogService.LogException(nameof(DefaultLuceneTaskProcessor), nameof(ProcessLuceneTasks), ex,
-                    $"Could not publish index '{index.IndexName}'.");
-            }
         }
 
         // Newly published generations.
