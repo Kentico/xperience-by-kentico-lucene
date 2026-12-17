@@ -474,3 +474,13 @@ internal sealed class StandaloneProcessor : ILuceneTaskProcessor
     public Task<int> ProcessLuceneTasks(IEnumerable<LuceneQueueItem> queueItems, CancellationToken cancellationToken, int maximumBatchSize = 100) =>
         Task.FromResult(0);
 }
+
+
+/// <summary>
+/// A task processor that passes only the first item on to <paramref name="inner"/>.
+/// </summary>
+internal sealed class FirstItemProcessor(ILuceneTaskProcessor inner) : ILuceneTaskProcessor
+{
+    public Task<int> ProcessLuceneTasks(IEnumerable<LuceneQueueItem> queueItems, CancellationToken cancellationToken, int maximumBatchSize = 100) =>
+        inner.ProcessLuceneTasks(queueItems.Take(1), cancellationToken, maximumBatchSize);
+}

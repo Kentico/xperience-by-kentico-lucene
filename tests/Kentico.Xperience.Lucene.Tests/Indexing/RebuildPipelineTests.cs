@@ -571,6 +571,21 @@ public class RebuildPipelineTests : StorageFixtureBase
 
 
     [Test]
+    public async Task ProcessorPassesOnSomeRebuildItems_PartialRebuildIsNotPublished()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var rebuildId = StartRebuild(Item("A"), Item("B"));
+        await instance.ProcessQueueWith(new FirstItemProcessor(instance.DefaultProcessor));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Titles(), Is.EqualTo(new[] { "Old" }), "the partial generation was not published");
+            Assert.That(instance.Logged("INDEX_REBUILD_FAILED", rebuildId.ToString()), Is.True);
+        });
+    }
+
+    [Test]
     public async Task StandaloneProcessor_RebuildIsNotPublishedByDefaultProcessor()
     {
         await RebuildAndProcess(Item("Old"));

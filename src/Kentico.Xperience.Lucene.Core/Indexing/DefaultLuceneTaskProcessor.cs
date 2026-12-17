@@ -628,11 +628,14 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             return;
         }
 
-        if (end.RebuildItemCount > 0 && (progress?.Processed ?? 0) == 0)
+        int processed = progress?.Processed ?? 0;
+        if (processed < end.RebuildItemCount)
         {
-            // For example a custom ILuceneTaskProcessor that indexes the items itself, without passing them on.
+            // For example a custom ILuceneTaskProcessor that indexes or drops items itself instead of passing them
+            // on, or a marker handled before every batch of the rebuild was: publishing would replace the index with
+            // a partial one.
             eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_FAILED",
-                $"None of the {end.RebuildItemCount} items of rebuild {rebuildId} of index [{index.IndexName}] reached the default task processor. The rebuilt index was not published; search keeps the previously published index.");
+                $"Only {processed} of the {end.RebuildItemCount} items of rebuild {rebuildId} of index [{index.IndexName}] reached the default task processor before its end. The rebuilt index was not published; search keeps the previously published index. Rebuild the index again.");
             return;
         }
 
