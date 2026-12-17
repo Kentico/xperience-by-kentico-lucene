@@ -171,7 +171,7 @@ Limitations of local storage:
 
 - **Index data is lost on deployment or restart** in environments without persistent disk storage (e.g., [Kentico Xperience SaaS](https://docs.kentico.com/x/saas_overview_xp)).
 - **Separate servers each keep their own copy** of the index, and web farm tasks replay every index operation to each server. This works only when every instance has its own disk.
-- **Instances that share one file system**, such as a horizontally scaled Azure App Service or servers using a network share, must not use the default mapping: every instance would write the same index folder and also replay the other instances' operations. See [Scaled-out Azure App Service](#scaled-out-azure-app-service).
+- **Instances that share one file system**, such as a horizontally scaled Azure App Service, must not use the default mapping: every instance would write the same index folder and also replay the other instances' operations. See [Scaled-out Azure App Service](#scaled-out-azure-app-service).
 
 ### Scaled-out Azure App Service
 
@@ -189,7 +189,9 @@ StorageHelper.MapStoragePath(
     StorageProvider.CreateFileSystemStorageProvider(isSharedStorage: true));
 ```
 
-The same mapping applies to other servers that share a folder, for example a network share. The library's tests cover a shared file system folder, but its end-to-end tests don't run on a scaled-out Azure App Service. External storage remains the recommended setup for App Service deployments.
+Servers that each have their own disk can share the index through a network share in the same way. Their default mapping uses each server's own disk, so the mapping must also point the index folder at the share: set the provider's `CustomRootPath` to the share's path. See [custom file system providers](https://docs.kentico.com/x/5ofWCQ).
+
+The library's tests cover a shared file system folder, but its end-to-end tests don't run on a scaled-out Azure App Service. External storage remains the recommended setup for App Service deployments.
 
 ## Disk Space and Generations
 
