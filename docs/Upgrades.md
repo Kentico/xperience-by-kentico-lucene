@@ -20,7 +20,7 @@ Changed behavior:
 - Whether index operations are replayed to other web farm servers now follows `StorageHelper.IsSharedStorage` instead of `StorageHelper.IsExternalStorage`. This changes behavior only for an index folder mapped to a file system provider registered as shared (`StorageProvider.CreateFileSystemStorageProvider(isSharedStorage: true)`): operations are no longer replayed, and a search cache invalidation is broadcast instead.
 - Two index generations are kept, so index storage takes roughly twice the space.
 - The Event log shows when a rebuild starts, is published or is replaced by a newer one, and how many of its items failed. At startup, a warning names each index whose last rebuild wasn't published.
-- A horizontally scaled Azure App Service is not supported without external storage for the index folder. See [Index Storage](Index-Storage.md).
+- A horizontally scaled Azure App Service needs the index folder mapped to external storage (recommended) or to a file system provider registered as shared. See [Index Storage](Index-Storage.md#scaled-out-azure-app-service).
 
 Known limits:
 

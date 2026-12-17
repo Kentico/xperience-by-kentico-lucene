@@ -171,9 +171,25 @@ Limitations of local storage:
 
 - **Index data is lost on deployment or restart** in environments without persistent disk storage (e.g., [Kentico Xperience SaaS](https://docs.kentico.com/x/saas_overview_xp)).
 - **Separate servers each keep their own copy** of the index, and web farm tasks replay every index operation to each server. This works only when every instance has its own disk.
-- **A horizontally scaled Azure App Service is not supported** without external storage for the index folder. Scaled-out App Service instances share the same local file system, so they all write the same index folder while each also replays the others' operations. Map the index folder to external storage (see above) before you scale out.
+- **Instances that share one file system**, such as a horizontally scaled Azure App Service or servers using a network share, must not use the default mapping: every instance would write the same index folder and also replay the other instances' operations. See [Scaled-out Azure App Service](#scaled-out-azure-app-service).
 
-A file system folder that several servers share (for example a network share) is supported when it is mapped to a file system storage provider registered as shared, `StorageProvider.CreateFileSystemStorageProvider(isSharedStorage: true)`. Index operations are then not replayed, as for external storage.
+### Scaled-out Azure App Service
+
+The instances of a horizontally scaled Azure App Service share one file system. Map the index folder in one of these ways before you scale out:
+
+- **External storage (recommended):** Azure Blob Storage or Amazon S3, as described in [External Storage](#external-storage-recommended).
+- **Shared file system folder:** map the index folder to a file system storage provider registered as shared. Index operations are then not replayed: the instance that processes them writes the shared folder once, and the other instances reopen the changed index, as for external storage.
+
+```csharp
+using CMS.IO;
+using Kentico.Xperience.Lucene.Core.Store;
+
+StorageHelper.MapStoragePath(
+    $"~/{LuceneStorageConstants.LUCENE_INDEX_PATH}/",
+    StorageProvider.CreateFileSystemStorageProvider(isSharedStorage: true));
+```
+
+The same mapping applies to other servers that share a folder, for example a network share. The library's tests cover a shared file system folder, but its end-to-end tests don't run on a scaled-out Azure App Service. External storage remains the recommended setup for App Service deployments.
 
 ## Disk Space and Generations
 
