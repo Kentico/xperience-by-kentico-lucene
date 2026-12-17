@@ -52,8 +52,8 @@ internal sealed class LuceneTestInstance : IDisposable
         Strategy = new TestStrategy();
         Storage = new FaultInjectingStorageStrategy(new GenerationStorageStrategy(Log, environment));
 
-        var serviceProvider = Substitute.For<IServiceProvider>();
-        serviceProvider.GetService(typeof(TestStrategy)).Returns(Strategy);
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(TestStrategy)).Returns(Strategy);
 
         Index = new LuceneIndex(
             new LuceneIndexModel
@@ -82,7 +82,7 @@ internal sealed class LuceneTestInstance : IDisposable
             .Do(call => SentTasks.Add(call.Arg<WebFarmTaskBase>()));
 
         SearcherProvider = new LuceneIndexSearcherProvider();
-        var invalidator = new LuceneSearchCacheInvalidator(SearcherProvider, WebFarmService);
+        var cacheInvalidator = new LuceneSearchCacheInvalidator(SearcherProvider, WebFarmService);
         IndexService = new DefaultLuceneIndexService(environment);
 
         Client = new DefaultLuceneClient(
@@ -90,20 +90,33 @@ internal sealed class LuceneTestInstance : IDisposable
             IndexService,
             Substitute.For<ILuceneSearchService>(),
             Substitute.For<IContentQueryExecutor>(),
-            serviceProvider,
+            services,
             Substitute.For<IInfoProvider<ContentLanguageInfo>>(),
             Substitute.For<IProgressiveCache>(),
             Log,
             IndexManager,
             WebFarmService,
-            invalidator,
+            cacheInvalidator,
             Options.Create(new LuceneSearchOptions()))
         {
             EnqueueItem = Queue.Add
         };
 
-        Processor = new DefaultLuceneTaskProcessor(Client, Log, Substitute.For<IWebPageUrlRetriever>(), serviceProvider, IndexManager, invalidator);
+        serviceProvider = services;
+        invalidator = cacheInvalidator;
+        Processor = CreateProcessor(Client);
     }
+
+
+    private readonly IServiceProvider serviceProvider;
+    private readonly LuceneSearchCacheInvalidator invalidator;
+
+
+    /// <summary>
+    /// Creates a task processor of this instance that writes through <paramref name="client"/>.
+    /// </summary>
+    public DefaultLuceneTaskProcessor CreateProcessor(ILuceneClient client) =>
+        new(client, Log, Substitute.For<IWebPageUrlRetriever>(), serviceProvider, IndexManager, invalidator);
 
 
     public string Name { get; }
@@ -117,7 +130,7 @@ internal sealed class LuceneTestInstance : IDisposable
     public LuceneIndexSearcherProvider SearcherProvider { get; }
     public DefaultLuceneIndexService IndexService { get; }
     public DefaultLuceneClient Client { get; }
-    public DefaultLuceneTaskProcessor Processor { get; }
+    public DefaultLuceneTaskProcessor Processor { get; set; }
 
     /// <summary>The in-memory indexing queue of this instance.</summary>
     public List<LuceneQueueItem> Queue { get; } = [];
@@ -285,6 +298,12 @@ internal sealed class TestStrategy : ILuceneIndexingStrategy
 
     public HashSet<string> NullNames { get; } = [];
 
+    /// <summary>
+    /// Runs before each item is mapped by the task processor, for example to start a rebuild or cancel processing
+    /// while a batch is being mapped.
+    /// </summary>
+    public Action<IIndexEventItemModel>? OnMap { get; set; }
+
 
     public Document? Map(IIndexEventItemModel item)
     {
@@ -308,8 +327,13 @@ internal sealed class TestStrategy : ILuceneIndexingStrategy
     }
 
 
-    public Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken) =>
-        Task.FromResult(Map(item));
+    public Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
+    {
+        OnMap?.Invoke(item);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult(Map(item));
+    }
 
 
     public FacetsConfig? FacetsConfigFactory() => UseFacets ? new FacetsConfig() : null;
@@ -325,13 +349,26 @@ internal sealed class TestStrategy : ILuceneIndexingStrategy
 
 
 /// <summary>
-/// Passes every call to the real storage strategy, and can make publishing fail.
+/// Passes every call to the real storage strategy, and can make publishing or writes fail.
 /// </summary>
 internal sealed class FaultInjectingStorageStrategy(ILuceneIndexStorageStrategy inner) : ILuceneIndexStorageStrategy
 {
     public bool FailPublish { get; set; }
 
-    public IEnumerable<IndexStorageModel> GetExistingIndices(string indexStoragePath) => inner.GetExistingIndices(indexStoragePath);
+    /// <summary>
+    /// Generations that can't be written: their paths are moved below the rebuild id file, a file, so opening a
+    /// writer fails. For local storage, after a rebuild started.
+    /// </summary>
+    public Func<IndexStorageModel, bool>? BreakWrites { get; set; }
+
+    public IEnumerable<IndexStorageModel> GetExistingIndices(string indexStoragePath) =>
+        inner.GetExistingIndices(indexStoragePath).Select(model => BreakWrites?.Invoke(model) == true
+            ? model with
+            {
+                Path = $"{indexStoragePath}/{LuceneRebuildIdFile.FILE_NAME}/broken",
+                TaxonomyPath = $"{indexStoragePath}/{LuceneRebuildIdFile.FILE_NAME}/broken_taxonomy",
+            }
+            : model);
 
     public string FormatPath(string indexRoot, int generation, bool isPublished) => inner.FormatPath(indexRoot, generation, isPublished);
 
@@ -380,4 +417,22 @@ internal sealed class RecordingEventLog : IEventLogService
             events.Add(eventLogData);
         }
     }
+}
+
+
+/// <summary>
+/// A client that passes every call to another client, as a decorator registered in place of the default client does.
+/// </summary>
+internal sealed class ForwardingClient(ILuceneClient inner) : ILuceneClient
+{
+    public Task<int> DeleteRecords(IEnumerable<string> itemGuids, string indexName) => inner.DeleteRecords(itemGuids, indexName);
+
+    public Task<bool> DeleteIndex(LuceneIndex luceneIndex) => inner.DeleteIndex(luceneIndex);
+
+    public Task<ICollection<LuceneIndexStatisticsModel>> GetStatistics(CancellationToken cancellationToken) => inner.GetStatistics(cancellationToken);
+
+    public Task<int> UpsertRecords(IEnumerable<Document> documents, string indexName, CancellationToken cancellationToken) =>
+        inner.UpsertRecords(documents, indexName, cancellationToken);
+
+    public Task Rebuild(string indexName, CancellationToken? cancellationToken) => inner.Rebuild(indexName, cancellationToken);
 }

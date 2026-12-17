@@ -142,6 +142,40 @@ public class PerInstanceStorageTests : StorageFixtureBase
     }
 
 
+    [Test]
+    public async Task RebuildsStartedOnBothServers_ResetsCrossInTransit_BothKeepTheNewer()
+    {
+        await RebuildOnAReplayedToB(Item("Old"));
+
+        var older = a.StartRebuild(Item("A1"));
+        // Rebuild ids are ordered by their creation time, in milliseconds.
+        await Task.Delay(5);
+        var newer = b.StartRebuild(Item("B1"));
+
+        // Each server receives the other's reset after starting its own rebuild.
+        a.DeliverTo(b);
+        b.DeliverTo(a);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(LuceneRebuildIdFile.Read(a.IndexRoot), Is.EqualTo(newer));
+            Assert.That(LuceneRebuildIdFile.Read(b.IndexRoot), Is.EqualTo(newer), "B ignored the older reset");
+        });
+
+        await a.ProcessQueue();
+        await b.ProcessQueue();
+        a.DeliverTo(b);
+        b.DeliverTo(a);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(a.Titles(), Is.EqualTo(new[] { "B1" }));
+            Assert.That(b.Titles(), Is.EqualTo(new[] { "B1" }));
+            Assert.That(a.Logged("INDEX_REBUILD_SUPERSEDED", older.ToString()), Is.True);
+        });
+    }
+
+
     private async Task RebuildOnAReplayedToB(params IIndexEventItemModel[] items)
     {
         await a.RebuildAndProcess(items);
