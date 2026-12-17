@@ -30,6 +30,7 @@ Known limits:
 - An unpublished generation left by such a rebuild stays, and receives content updates, until the next rebuild removes it.
 - With storage shared by several instances, a rebuild replaced by a newer one on another instance can still write the batch it is processing to the new rebuild's index. The new rebuild rewrites the same items.
 - Two instances can still write the same shared index folder at the same time for different events.
+- With storage shared by several instances, when a content change can't be written to a rebuild in progress and the storage also can't record that, only the instance that wrote the change knows. Another instance can still publish that rebuild.
 - A rebuild still removes documents added only through `ILuceneClient.UpsertRecords`.
 - Until the first rebuild of an index is published, search returns no results, and content changes are written only to the unpublished generation.
 - On Azure Blob Storage and Amazon S3, publishing copies the files of the new generation one by one. A search that opens the index during the copy can fail or see part of it.

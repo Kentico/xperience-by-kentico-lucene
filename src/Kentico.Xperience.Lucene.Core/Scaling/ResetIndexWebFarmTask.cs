@@ -85,6 +85,15 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
             LuceneRebuildAbandonment.Clear(root);
         }
 
-        luceneIndexService.ResetIndex(luceneIndex);
+        try
+        {
+            luceneIndexService.ResetIndex(luceneIndex);
+        }
+        catch when (RebuildId is { } failedId)
+        {
+            // Its replayed items would go to the generation of the previous, unfinished rebuild.
+            LuceneRebuildAbandonment.AbandonAfterFailedReset(root, failedId);
+            throw;
+        }
     }
 }

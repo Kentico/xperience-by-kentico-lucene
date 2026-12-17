@@ -29,6 +29,30 @@ internal static class LuceneRebuildIdFile
 
 
     /// <summary>
+    /// Creates the id of a new rebuild that is newer than <paramref name="recorded"/>, the id of the last rebuild,
+    /// even when that rebuild came from a server whose clock is ahead of this one.
+    /// </summary>
+    internal static Guid NewIdAfter(Guid? recorded)
+    {
+        var id = NewId();
+        if (recorded is not { } last || last.Version != 7 || IsNewer(id, last))
+        {
+            return id;
+        }
+
+        // The first 48 bits of a version 7 id are its time in Unix milliseconds.
+        byte[] bytes = last.ToByteArray(bigEndian: true);
+        long milliseconds = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            milliseconds = (milliseconds << 8) | bytes[i];
+        }
+
+        return Guid.CreateVersion7(DateTimeOffset.FromUnixTimeMilliseconds(milliseconds + 1));
+    }
+
+
+    /// <summary>
     /// Indicates whether rebuild <paramref name="id"/> started after rebuild <paramref name="other"/>. Ids that are
     /// not version 7 GUIDs can't be ordered and are never newer.
     /// </summary>

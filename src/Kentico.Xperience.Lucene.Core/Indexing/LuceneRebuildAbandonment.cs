@@ -18,24 +18,41 @@ internal static class LuceneRebuildAbandonment
     internal const string FILE_NAME = "rebuild-abandoned.txt";
 
     /// <summary>
-    /// Per index storage root: the abandoned rebuild id, or, when that id could not be read, a version 7 id created
-    /// at that moment. Every rebuild not newer than it is abandoned.
+    /// Per index storage root: the abandoned rebuild id, or <see langword="null"/> when that id could not be read.
+    /// Then every rebuild is abandoned until a new rebuild starts in this process (see <see cref="Clear"/>).
     /// </summary>
-    private static readonly ConcurrentDictionary<string, (Guid Id, bool IsThreshold)> abandoned = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, Guid?> abandoned = new(StringComparer.OrdinalIgnoreCase);
 
 
     /// <summary>
     /// Abandons rebuild <paramref name="rebuildId"/>, or, when <see langword="null"/> (its id could not be read),
-    /// every rebuild that started before now.
+    /// every rebuild until a new one starts.
     /// </summary>
     /// <exception cref="Exception">The file could not be written. The rebuild is still abandoned in this process.</exception>
     internal static void Abandon(string indexStoragePathRoot, Guid? rebuildId)
     {
-        abandoned[Key(indexStoragePathRoot)] = rebuildId is { } id ? (id, false) : (LuceneRebuildIdFile.NewId(), true);
+        abandoned[Key(indexStoragePathRoot)] = rebuildId;
 
         if (rebuildId is { } fileId)
         {
             CmsFile.WriteAllText(GetPath(indexStoragePathRoot), fileId.ToString("D"));
+        }
+    }
+
+
+    /// <summary>
+    /// Abandons rebuild <paramref name="rebuildId"/> after its reset failed. A failure to record it in the file is
+    /// ignored, so the reset's exception is the one reported; it is still abandoned in this process.
+    /// </summary>
+    internal static void AbandonAfterFailedReset(string indexStoragePathRoot, Guid rebuildId)
+    {
+        try
+        {
+            Abandon(indexStoragePathRoot, rebuildId);
+        }
+        catch (Exception)
+        {
+            // Recorded in this process; the caller rethrows the reset failure.
         }
     }
 
@@ -46,8 +63,7 @@ internal static class LuceneRebuildAbandonment
     /// </summary>
     internal static bool IsAbandoned(string indexStoragePathRoot, Guid rebuildId)
     {
-        if (abandoned.TryGetValue(Key(indexStoragePathRoot), out var entry)
-            && (entry.Id == rebuildId || (entry.IsThreshold && !LuceneRebuildIdFile.IsNewer(rebuildId, entry.Id))))
+        if (abandoned.TryGetValue(Key(indexStoragePathRoot), out var entry) && (entry is null || entry == rebuildId))
         {
             return true;
         }

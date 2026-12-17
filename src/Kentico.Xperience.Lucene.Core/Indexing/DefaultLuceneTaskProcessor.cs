@@ -89,6 +89,9 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
                 // it also writes many rebuild items.
                 InvalidateModified(batchResults);
             }
+
+            // A strategy need not observe the token: do not publish after a cancellation either.
+            cancellationToken.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -140,6 +143,21 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
     /// </summary>
     private void StopCanceledRebuilds(IReadOnlyCollection<LuceneQueueItem> items, LuceneBatchResult results)
     {
+        MarkIncomplete(items, results);
+
+        foreach (var (index, rebuildId) in results.PublishedIndices)
+        {
+            eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_FAILED",
+                $"Processing was canceled before index [{index.IndexName}] was published{FormatRebuild(rebuildId)}. Search keeps the previously published index. Rebuild the index again.");
+        }
+    }
+
+    /// <summary>
+    /// Marks every rebuild with items among <paramref name="items"/> whose end marker this run did not handle as
+    /// incomplete: some of its items may not have been processed.
+    /// </summary>
+    private void MarkIncomplete(IEnumerable<LuceneQueueItem> items, LuceneBatchResult results)
+    {
         var unfinished = items
             .Where(x => x.IsRebuildItem && x.RebuildId is { } id && !results.CompletedRebuilds.Contains(id))
             .Select(x => x.RebuildId!.Value)
@@ -149,16 +167,19 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
         {
             rebuilds.GetOrAdd(id, _ => new RebuildProgress()).MarkIncomplete();
         }
-
-        foreach (var (index, rebuildId) in results.PublishedIndices)
-        {
-            eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_FAILED",
-                $"Processing was canceled before index [{index.IndexName}] was published{FormatRebuild(rebuildId)}. Search keeps the previously published index. Rebuild the index again.");
-        }
     }
 
     private void Publish(LuceneIndex index, Guid? rebuildId, LuceneBatchResult results)
     {
+        // Another run may have been canceled with items of this rebuild after this run handled its end marker.
+        if (rebuildId is { } incompleteId && rebuilds.TryGetValue(incompleteId, out var progress) && progress.IsIncomplete)
+        {
+            rebuilds.TryRemove(incompleteId, out _);
+            eventLogService.LogError(EVENT_SOURCE, "INDEX_REBUILD_FAILED",
+                $"Processing of rebuild {incompleteId} of index [{index.IndexName}] was canceled before all its items were indexed. The rebuilt index was not published; search keeps the previously published index. Rebuild the index again.");
+            return;
+        }
+
         // A newer rebuild may have started while this run was busy.
         if (rebuildId is { } id && IsSuperseded(index, id))
         {
@@ -245,10 +266,27 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             return true;
         }
 
+        try
+        {
+            await ProcessSegments(index, items, IsCurrent, currentRebuildId, results, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Marked while this run still holds the index, so a run waiting for it can't publish these rebuilds.
+            MarkIncomplete(items, results);
+            throw;
+        }
+    }
+
+    private async Task ProcessSegments(LuceneIndex index, List<LuceneQueueItem> items, Func<LuceneQueueItem, bool> isCurrent, Lazy<Guid?> currentRebuildId, LuceneBatchResult results, CancellationToken cancellationToken)
+    {
         // In queue order: a content event queued after a rebuild item of the same item is the newer change, so it
         // must be written after it.
         foreach (var segment in SplitByKind(items))
         {
+            // A strategy need not observe the token.
+            cancellationToken.ThrowIfCancellationRequested();
+
             var first = segment[0];
 
             if (first.IsRebuildEnd)
@@ -268,7 +306,7 @@ internal class DefaultLuceneTaskProcessor : ILuceneTaskProcessor
             }
             else if (first.IsRebuildItem && first.RebuildId is { } rebuildId)
             {
-                await WriteRebuildItems(index, [.. segment.Where(IsCurrent)], LuceneWriteTarget.Rebuild, rebuildId, results, cancellationToken);
+                await WriteRebuildItems(index, [.. segment.Where(isCurrent)], LuceneWriteTarget.Rebuild, rebuildId, results, cancellationToken);
             }
             else if (first.IsRebuildItem)
             {

@@ -341,6 +341,23 @@ internal class DefaultLuceneClient : ILuceneClient
     }
 
     /// <summary>
+    /// Resets the index for rebuild <paramref name="rebuildId"/>. When the reset fails, the rebuild is abandoned: its
+    /// items would go to the generation of the previous, unfinished rebuild.
+    /// </summary>
+    private void ResetOrAbandon(LuceneIndex luceneIndex, Guid rebuildId)
+    {
+        try
+        {
+            luceneIndexService.ResetIndex(luceneIndex);
+        }
+        catch
+        {
+            LuceneRebuildAbandonment.AbandonAfterFailedReset(luceneIndex.StorageContext.IndexStoragePathRoot, rebuildId);
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Reads the id of the newest rebuild of the index, or <see langword="null"/> when there is none or it can't be
     /// read: as in the task processor, a passing read error does not drop the batch of a rebuild.
     /// </summary>
@@ -498,7 +515,8 @@ internal class DefaultLuceneClient : ILuceneClient
     /// </summary>
     internal Guid BeginRebuild(LuceneIndex luceneIndex)
     {
-        var rebuildId = LuceneRebuildIdFile.NewId();
+        // Newer than the last rebuild, even one from a server whose clock is ahead, so this request is not ignored.
+        var rebuildId = LuceneRebuildIdFile.NewIdAfter(TryReadRebuildId(luceneIndex));
 
         if (!StorageHelper.IsSharedStorage(luceneIndex.StorageContext.IndexStoragePathRoot))
         {
@@ -538,7 +556,7 @@ internal class DefaultLuceneClient : ILuceneClient
             // The id first: a rebuild that checks it from now on stops, before the reset replaces its generation.
             LuceneRebuildIdFile.Write(root, rebuildId);
             LuceneRebuildAbandonment.Clear(root);
-            luceneIndexService.ResetIndex(luceneIndex);
+            ResetOrAbandon(luceneIndex, rebuildId);
         });
 
         return rebuildId;
