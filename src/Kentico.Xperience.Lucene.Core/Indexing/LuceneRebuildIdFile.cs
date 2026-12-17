@@ -7,7 +7,7 @@ using CmsPath = CMS.IO.Path;
 namespace Kentico.Xperience.Lucene.Core.Indexing;
 
 /// <summary>
-/// Reads and writes the file that holds the id of the newest rebuild of an index.
+/// Reads and writes the file that holds the id of the current rebuild of an index.
 /// </summary>
 /// <remarks>
 /// The file sits in the index's storage folder next to the generation folders. It is a file, so
@@ -22,49 +22,10 @@ internal static class LuceneRebuildIdFile
 
 
     /// <summary>
-    /// Creates the id of a new rebuild. The ids are version 7 GUIDs, which start with their creation time, so every
-    /// server orders two rebuilds the same way (see <see cref="IsNewer"/>).
+    /// Creates the id of a new rebuild. Ids are only compared for equality: the last rebuild to write its id is the
+    /// current one.
     /// </summary>
-    internal static Guid NewId() => Guid.CreateVersion7();
-
-
-    /// <summary>
-    /// Creates the id of a new rebuild that is newer than <paramref name="recorded"/>, the id of the last rebuild,
-    /// even when that rebuild came from a server whose clock is ahead of this one.
-    /// </summary>
-    internal static Guid NewIdAfter(Guid? recorded)
-    {
-        var id = NewId();
-        if (recorded is not { } last || last.Version != 7 || IsNewer(id, last))
-        {
-            return id;
-        }
-
-        // The first 48 bits of a version 7 id are its time in Unix milliseconds.
-        byte[] bytes = last.ToByteArray(bigEndian: true);
-        long milliseconds = 0;
-        for (int i = 0; i < 6; i++)
-        {
-            milliseconds = (milliseconds << 8) | bytes[i];
-        }
-
-        return Guid.CreateVersion7(DateTimeOffset.FromUnixTimeMilliseconds(milliseconds + 1));
-    }
-
-
-    /// <summary>
-    /// Indicates whether rebuild <paramref name="id"/> started after rebuild <paramref name="other"/>. Ids that are
-    /// not version 7 GUIDs can't be ordered and are never newer.
-    /// </summary>
-    /// <remarks>
-    /// Compares the creation time, then the random part, so two ids created in the same millisecond still have one
-    /// order. Servers whose clocks differ still agree on it, though it may then not be the order the rebuilds
-    /// really started in.
-    /// </remarks>
-    internal static bool IsNewer(Guid id, Guid other) =>
-        id.Version == 7 && other.Version == 7
-            && id.ToByteArray(bigEndian: true).AsSpan().SequenceCompareTo(other.ToByteArray(bigEndian: true)) > 0;
-
+    internal static Guid NewId() => Guid.NewGuid();
 
     internal static string GetPath(string indexStoragePathRoot) =>
         CmsPath.Combine(indexStoragePathRoot, FILE_NAME).Replace('\\', '/');
@@ -85,7 +46,7 @@ internal static class LuceneRebuildIdFile
 
 
     /// <summary>
-    /// Reads the id of the newest rebuild, or <see langword="null"/> when there is no file or it holds no id.
+    /// Reads the id of the current rebuild, or <see langword="null"/> when there is no file or it holds no id.
     /// </summary>
     internal static Guid? Read(string indexStoragePathRoot)
     {

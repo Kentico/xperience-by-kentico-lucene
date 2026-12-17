@@ -58,17 +58,6 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
     {
         string root = luceneIndex.StorageContext.IndexStoragePathRoot;
 
-        // Two servers can start rebuilds at nearly the same time, and each server receives the other's reset after
-        // its own. Every server keeps the newer rebuild, so they all end up with the same one.
-        if (RebuildId is { } rebuildId
-            && LuceneRebuildIdFile.Read(root) is { } current
-            && LuceneRebuildIdFile.IsNewer(current, rebuildId))
-        {
-            eventLog.LogInformation("Kentico.Xperience.Lucene", "INDEX_REBUILD_SUPERSEDED",
-                $"Server {SystemContext.ServerName} ignored the reset of index [{luceneIndex.IndexName}] for rebuild {rebuildId} from {CreatorName}: the newer rebuild {current} already started.");
-            return;
-        }
-
         // Drop this server's cached searcher before the reset and wait for in-flight searches to release it -
         // the reset moves older generations to the trash, which fails while a cached reader holds handles
         // inside a folder. Invalidated locally only: every server runs this task itself.
@@ -78,11 +67,10 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
                 $"A search over index '{luceneIndex.IndexName}' was still in flight on server {SystemContext.ServerName} when the reset started; its folders may still be locked.");
         }
 
-        // The id first: a rebuild that checks it from now on stops, before the reset replaces its generation. A reset
-        // from a server that sends no id gets a random (version 4) id here, so earlier rebuilds and their
-        // abandonment don't apply. It is never newer than a real rebuild id, so it never makes this server ignore a
-        // later real reset.
-        var id = RebuildId ?? Guid.NewGuid();
+        // The id first: a rebuild that checks it from now on stops, before the reset replaces its generation. The last
+        // reset to arrive wins: every rebuild indexes the same content. A reset from a server that sends no id gets a
+        // new id here, so earlier rebuilds and their abandonment don't apply.
+        var id = RebuildId ?? LuceneRebuildIdFile.NewId();
         LuceneRebuildIdFile.Write(root, id);
         LuceneRebuildAbandonment.Clear(root);
 

@@ -22,6 +22,6 @@ Other instances still need to know that the index changed. Each instance caches 
 
 ### Rebuilds
 
-A rebuild writes a new index generation into its own folder and publishes it by renaming the folder. The previously published generation keeps serving searches until then. Each rebuild has an id, stored in the index folder; when a newer rebuild starts on any instance, an older one still in progress stops and isn't published. On blob storage there is no atomic folder rename: the provider copies each file to the new location and then deletes the original. Searches on an instance that has not yet received the invalidation task keep using their already open files from the previous generation until the task arrives.
+A rebuild writes a new index generation into its own folder and publishes it by renaming the folder. The previously published generation keeps serving searches until then. Each rebuild has an id, stored in the index folder; when another rebuild starts on any instance, the one still in progress stops and isn't published. When two instances start rebuilds at the same moment, the last one to reach each instance wins there; both index the same content. On blob storage there is no atomic folder rename: the provider copies each file to the new location and then deletes the original. Searches on an instance that has not yet received the invalidation task keep using their already open files from the previous generation until the task arrives.
 
 For instructions on configuring external storage, see [Index Storage](Index-Storage.md).

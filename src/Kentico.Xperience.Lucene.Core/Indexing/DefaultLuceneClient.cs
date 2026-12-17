@@ -526,8 +526,7 @@ internal class DefaultLuceneClient : ILuceneClient
     /// </summary>
     internal Guid BeginRebuild(LuceneIndex luceneIndex)
     {
-        // Newer than the last rebuild, even one from a server whose clock is ahead, so this request is not ignored.
-        var rebuildId = LuceneRebuildIdFile.NewIdAfter(TryReadRebuildId(luceneIndex));
+        var rebuildId = LuceneRebuildIdFile.NewId();
 
         if (!StorageHelper.IsSharedStorage(luceneIndex.StorageContext.IndexStoragePathRoot))
         {
@@ -555,16 +554,7 @@ internal class DefaultLuceneClient : ILuceneClient
 
             string root = luceneIndex.StorageContext.IndexStoragePathRoot;
 
-            // A reset of a newer rebuild from another server may have run while this thread waited for the gate.
-            // Every server keeps the newer rebuild, so this one is not started here either.
-            if (LuceneRebuildIdFile.Read(root) is { } current && LuceneRebuildIdFile.IsNewer(current, rebuildId))
-            {
-                log.LogInformation("Kentico.Xperience.Lucene", "INDEX_REBUILD_SUPERSEDED",
-                    $"Rebuild {rebuildId} of index [{luceneIndex.IndexName}] was not started: the newer rebuild {current} already started.");
-                return;
-            }
-
-            // The id first: a rebuild that checks it from now on stops, before the reset replaces its generation.
+            // The last rebuild to start replaces any other: every rebuild indexes the same content. The id first: a rebuild that checks it from now on stops, before the reset replaces its generation.
             LuceneRebuildIdFile.Write(root, rebuildId);
             LuceneRebuildAbandonment.Clear(root);
             ResetOrAbandon(luceneIndex, rebuildId);

@@ -18,43 +18,24 @@ internal static class LuceneRebuildAbandonment
     internal const string FILE_NAME = "rebuild-abandoned.txt";
 
     /// <summary>
-    /// The line that abandons every rebuild: written when the id of the abandoned rebuild could not be read.
+    /// Per index storage root: the abandoned rebuild id, or <see langword="null"/> when that id could not be read.
+    /// Then every rebuild is abandoned in this process until a new rebuild starts (see <see cref="Clear"/>).
     /// </summary>
-    private const string ALL = "*";
-
-    /// <summary>
-    /// Per index storage root: the abandoned rebuild ids, or <see langword="null"/> for every rebuild. Entries are
-    /// only added, never replaced, until a new rebuild starts in this process (see <see cref="Clear"/>).
-    /// </summary>
-    private static readonly ConcurrentDictionary<string, HashSet<Guid>?> abandoned = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, Guid?> abandoned = new(StringComparer.OrdinalIgnoreCase);
 
 
     /// <summary>
     /// Abandons rebuild <paramref name="rebuildId"/>, or, when <see langword="null"/> (its id could not be read),
-    /// every rebuild until a new one starts.
+    /// every rebuild of this process until a new one starts.
     /// </summary>
     /// <exception cref="Exception">The file could not be written. The rebuild is still abandoned in this process.</exception>
-    internal static void Abandon(string indexStoragePathRoot, Guid? rebuildId) =>
-        // With resets, writes and publishes of the index: no other thread of this process reads or replaces the file
-        // between the read and the write below.
-        IndexWriteGate.Run(indexStoragePathRoot, () => AbandonInGate(indexStoragePathRoot, rebuildId));
-
-
-    private static void AbandonInGate(string indexStoragePathRoot, Guid? rebuildId)
+    internal static void Abandon(string indexStoragePathRoot, Guid? rebuildId)
     {
-        abandoned.AddOrUpdate(
-            Key(indexStoragePathRoot),
-            _ => rebuildId is { } id ? [id] : null,
-            (_, existing) => existing is null || rebuildId is not { } id ? null : [.. existing, id]);
+        abandoned.AddOrUpdate(Key(indexStoragePathRoot), rebuildId, (_, existing) => existing is null ? null : rebuildId);
 
-        StorageMetadataCache.Clear();
-        string path = GetPath(indexStoragePathRoot);
-        string line = rebuildId is { } fileId ? fileId.ToString("D") : ALL;
-        string existingText = CmsFile.Exists(path) ? CmsFile.ReadAllText(path) : string.Empty;
-
-        if (!ReadLines(existingText).Contains(line))
+        if (rebuildId is { } id)
         {
-            CmsFile.WriteAllText(path, existingText.TrimEnd() + (existingText.Length > 0 ? "\n" : string.Empty) + line);
+            CmsFile.WriteAllText(GetPath(indexStoragePathRoot), id.ToString("D"));
         }
     }
 
@@ -80,8 +61,15 @@ internal static class LuceneRebuildAbandonment
     /// Indicates whether rebuild <paramref name="rebuildId"/> was abandoned. Throws when the file can't be read, so
     /// the rebuild is not published.
     /// </summary>
-    internal static bool IsAbandoned(string indexStoragePathRoot, Guid rebuildId) =>
-        IsAbandonedInProcess(indexStoragePathRoot, rebuildId) || FileAbandons(indexStoragePathRoot, rebuildId.ToString("D"));
+    internal static bool IsAbandoned(string indexStoragePathRoot, Guid rebuildId)
+    {
+        if (abandoned.TryGetValue(Key(indexStoragePathRoot), out var entry) && (entry is null || entry == rebuildId))
+        {
+            return true;
+        }
+
+        return ReadFile(indexStoragePathRoot) == rebuildId;
+    }
 
 
     /// <summary>
@@ -89,21 +77,16 @@ internal static class LuceneRebuildAbandonment
     /// <paramref name="currentRebuildId"/> is the id in the rebuild id file, or <see langword="null"/> when there is
     /// none. Then any abandonment counts.
     /// </summary>
-    internal static bool IsCurrentAbandoned(string indexStoragePathRoot, Guid? currentRebuildId)
-    {
-        if (currentRebuildId is { } id)
-        {
-            return IsAbandoned(indexStoragePathRoot, id);
-        }
-
-        return abandoned.ContainsKey(Key(indexStoragePathRoot)) || FileAbandons(indexStoragePathRoot, null);
-    }
+    internal static bool IsCurrentAbandoned(string indexStoragePathRoot, Guid? currentRebuildId) =>
+        currentRebuildId is { } id
+            ? IsAbandoned(indexStoragePathRoot, id)
+            : abandoned.ContainsKey(Key(indexStoragePathRoot)) || ReadFile(indexStoragePathRoot) is not null;
 
 
     /// <summary>
-    /// Forgets every abandonment, in this process and in the file. Called when a new rebuild starts: it replaces the
-    /// abandoned ones. When the file can't be deleted it stays: the new rebuild is then not published either, which
-    /// is safe, and the next rebuild tries again.
+    /// Forgets the abandonment, in this process and in the file. Called when a new rebuild starts: it replaces the
+    /// abandoned one. When the file can't be deleted it stays; it names the old rebuild only, so the new one is
+    /// unaffected.
     /// </summary>
     internal static void Clear(string indexStoragePathRoot)
     {
@@ -124,32 +107,15 @@ internal static class LuceneRebuildAbandonment
     }
 
 
-    private static bool IsAbandonedInProcess(string indexStoragePathRoot, Guid rebuildId) =>
-        abandoned.TryGetValue(Key(indexStoragePathRoot), out var ids) && (ids is null || ids.Contains(rebuildId));
-
-
-    /// <summary>
-    /// Indicates whether the file abandons every rebuild, or the rebuild with id <paramref name="line"/> when given;
-    /// with <see langword="null"/>, whether it abandons any rebuild.
-    /// </summary>
-    private static bool FileAbandons(string indexStoragePathRoot, string? line)
+    private static Guid? ReadFile(string indexStoragePathRoot)
     {
+        // Other threads and servers write the file: do not use metadata cached for this thread.
         StorageMetadataCache.Clear();
 
         string path = GetPath(indexStoragePathRoot);
-        if (!CmsFile.Exists(path))
-        {
-            return false;
-        }
 
-        var lines = ReadLines(CmsFile.ReadAllText(path));
-
-        return line is null ? lines.Count > 0 : lines.Contains(ALL) || lines.Contains(line);
+        return CmsFile.Exists(path) && Guid.TryParse(CmsFile.ReadAllText(path).Trim(), out var id) ? id : null;
     }
-
-
-    private static HashSet<string> ReadLines(string text) =>
-        [.. text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
 
 
     private static string GetPath(string indexStoragePathRoot) =>

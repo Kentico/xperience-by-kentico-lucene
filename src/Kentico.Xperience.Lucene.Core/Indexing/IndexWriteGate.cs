@@ -59,18 +59,6 @@ internal static class IndexWriteGate
     }
 
 
-    /// <summary>
-    /// Runs <paramref name="action"/> in the gate of the index stored at <paramref name="indexStoragePathRoot"/>. The
-    /// gate is reentrant, so a thread that already holds it can call this.
-    /// </summary>
-    internal static void Run(string indexStoragePathRoot, Action action)
-    {
-        lock (gates.GetOrAdd(Key(indexStoragePathRoot), _ => new object()))
-        {
-            action();
-        }
-    }
-
 
     private static object GetGate(LuceneIndex index) => gates.GetOrAdd(Key(index), _ => new object());
 
