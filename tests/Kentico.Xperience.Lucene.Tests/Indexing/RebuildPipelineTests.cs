@@ -1,5 +1,6 @@
 using CMS.Core;
 
+using Kentico.Xperience.Lucene.Core;
 using Kentico.Xperience.Lucene.Core.Indexing;
 using Kentico.Xperience.Lucene.Core.Search;
 
@@ -516,6 +517,358 @@ public class RebuildPipelineTests : StorageFixtureBase
             Assert.That(readSecond, Is.EqualTo(second));
         });
     }
+
+    [Test]
+    public async Task ContentEventQueuedAfterRebuildItem_InSameBatch_IsKeptAfterPublish()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var guid = Guid.NewGuid();
+        StartRebuild(Item("Snapshot", "en", guid));
+        queue.Add(LuceneTestInstance.Update(Item("Edited", "en", guid)));
+
+        await ProcessQueue();
+
+        Assert.That(Titles(), Is.EqualTo(new[] { "Edited" }));
+    }
+
+
+    [Test]
+    public async Task DeleteQueuedAfterRebuildItem_InSameBatch_IsKeptAfterPublish()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var removed = Item("Removed");
+        StartRebuild(Item("Kept"), removed);
+        queue.Add(LuceneTestInstance.Delete(removed));
+
+        await ProcessQueue();
+
+        Assert.That(Titles(), Is.EqualTo(new[] { "Kept" }));
+    }
+
+
+    [Test]
+    public async Task UpdateThenDeleteOfAllLanguages_InSameBatch_ItemIsRemoved()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var item = Item("N");
+        queue.Add(LuceneTestInstance.Update(item));
+        queue.Add(LuceneTestInstance.Delete(Item("N", string.Empty, item.ItemGuid)));
+        await ProcessQueue();
+
+        Assert.That(Titles(), Is.EqualTo(new[] { "Old" }));
+    }
+
+    [Test]
+    public async Task DeleteThenFailingUpdateOfSameItem_InSameBatch_ItemIsRemoved()
+    {
+        var item = Item("N");
+        await RebuildAndProcess(Item("Old"), item);
+
+        strategy.OnMap = mapped =>
+        {
+            if (mapped.Name == "N")
+            {
+                throw new InvalidOperationException("Mapping fails.");
+            }
+        };
+        queue.Add(LuceneTestInstance.Delete(item));
+        queue.Add(LuceneTestInstance.Update(item));
+        await ProcessQueue();
+        strategy.OnMap = null;
+
+        Assert.That(Titles(), Is.EqualTo(new[] { "Old" }));
+    }
+
+
+    [Test]
+    public async Task ProcessorPassesOnSomeRebuildItems_PartialRebuildIsNotPublished()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var rebuildId = StartRebuild(Item("A"), Item("B"));
+        await instance.ProcessQueueWith(new FirstItemProcessor(instance.DefaultProcessor));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Titles(), Is.EqualTo(new[] { "Old" }), "the partial generation was not published");
+            Assert.That(instance.Logged("INDEX_REBUILD_FAILED", rebuildId.ToString()), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task StandaloneProcessor_RebuildIsNotPublishedByDefaultProcessor()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var rebuildId = StartRebuild(Item("New"));
+        await instance.ProcessQueueWith(new StandaloneProcessor());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Titles(), Is.EqualTo(new[] { "Old" }), "the empty rebuilt generation was not published");
+            Assert.That(instance.Logged("INDEX_REBUILD_FAILED", rebuildId.ToString()), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task UpdateThenDeleteOfSameItem_InSameBatch_ItemIsRemoved()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var item = Item("N");
+        queue.Add(LuceneTestInstance.Update(item));
+        queue.Add(LuceneTestInstance.Delete(item));
+        await ProcessQueue();
+
+        Assert.That(Titles(), Is.EqualTo(new[] { "Old" }));
+    }
+
+    [Test]
+    public async Task NewerRebuildStartsWhileBatchIsMapped_OlderItemsAreNotWrittenToIt()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var first = StartRebuild(Item("A1"), Item("A2"), Item("A3"));
+        strategy.OnMap = item =>
+        {
+            if (item.Name == "A2")
+            {
+                strategy.OnMap = null;
+                StartRebuild(Item("B1"));
+            }
+        };
+
+        await ProcessQueue(4);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(SupersededLogged(first), Is.True);
+            Assert.That(Titles(), Is.EqualTo(new[] { "Old" }));
+        });
+
+        await ProcessQueue();
+
+        Assert.That(Titles(), Is.EqualTo(new[] { "B1" }));
+    }
+
+
+    [Test]
+    public async Task SupersededRebuildCanceled_NewerAbandonedRebuildStaysAbandoned()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        StartRebuild(Item("A1"), Item("A2"));
+        var olderItems = queue.Take(2).ToList();
+        queue.Clear();
+
+        var newer = StartRebuild(Item("B1"));
+        LuceneRebuildAbandonment.Abandon(indexRoot, newer);
+
+        // Its items are left unprocessed: the older rebuild is stopped.
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        await Assert.ThatAsync(() => processor.ProcessLuceneTasks(olderItems, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+
+        Assert.That(LuceneRebuildAbandonment.IsAbandoned(indexRoot, newer), Is.True);
+    }
+
+    [Test]
+    public async Task ProcessingCanceledDuringRebuild_Throws_AndRebuildIsNotPublished()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var rebuildId = StartRebuild(Item("A1"), Item("Cancel"), Item("A3"));
+        var items = queue.Take(3).ToList();
+        var marker = queue[3];
+        queue.Clear();
+
+        using var cancellation = new CancellationTokenSource();
+        strategy.OnMap = item =>
+        {
+            if (item.Name == "Cancel")
+            {
+                cancellation.Cancel();
+            }
+        };
+
+        await Assert.ThatAsync(() => processor.ProcessLuceneTasks(items, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+
+        // The marker arrives in a later run.
+        strategy.OnMap = null;
+        await processor.ProcessLuceneTasks([marker], CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Titles(), Is.EqualTo(new[] { "Old" }));
+            Assert.That(instance.Logged("INDEX_REBUILD_FAILED", rebuildId.ToString()), Is.True);
+        });
+    }
+
+
+    [Test]
+    public async Task ClientDecorator_RebuildItemsDoNotChangePublishedIndexBeforeMarker()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        instance.Processor = instance.CreateProcessor(new ForwardingClient(client));
+        StartRebuild(Item("New"));
+
+        await ProcessQueue(1);
+        Assert.That(Titles(), Is.EqualTo(new[] { "Old" }), "the rebuild item went to the unpublished generation only");
+
+        await ProcessQueue();
+        Assert.That(Titles(), Is.EqualTo(new[] { "New" }));
+    }
+
+
+    [Test]
+    public async Task DirectWriteOnLongLivedThread_AfterRebuildStartsElsewhere_ReachesRebuild()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        // A background thread that writes directly, as custom code may, keeps its own storage metadata cache.
+        using var warmed = new ManualResetEventSlim();
+        using var rebuildStarted = new ManualResetEventSlim();
+        Exception? workerError = null;
+
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                client.UpsertRecords([Document(Item("W1"))], LuceneTestInstance.IndexName, CancellationToken.None).GetAwaiter().GetResult();
+                warmed.Set();
+                rebuildStarted.Wait();
+                client.UpsertRecords([Document(Item("W2"))], LuceneTestInstance.IndexName, CancellationToken.None).GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                workerError = ex;
+                warmed.Set();
+            }
+        });
+
+        using (ExecutionContext.SuppressFlow())
+        {
+            worker.Start();
+        }
+
+        warmed.Wait();
+        StartRebuild(Item("X"));
+        rebuildStarted.Set();
+        worker.Join();
+
+        await ProcessQueue();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(workerError, Is.Null);
+            Assert.That(Titles(), Is.EqualTo(new[] { "W2", "X" }), "W1 was written before the rebuild and is not in it");
+        });
+    }
+
+
+    [Test]
+    public async Task ProcessingCanceledBeforeRebuildItemsOfLaterBatch_RebuildIsNotPublished()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        var rebuildId = StartRebuild(Item("A1"));
+        var rebuildItem = queue[0];
+        var marker = queue[1];
+        queue.Clear();
+
+        using var cancellation = new CancellationTokenSource();
+        strategy.OnMap = item =>
+        {
+            if (item.Name == "Cancel")
+            {
+                cancellation.Cancel();
+            }
+        };
+
+        // The rebuild item is in the second batch, which is never processed.
+        await Assert.ThatAsync(
+            () => processor.ProcessLuceneTasks([LuceneTestInstance.Update(Item("Cancel")), rebuildItem], cancellation.Token, maximumBatchSize: 1),
+            Throws.InstanceOf<OperationCanceledException>());
+
+        strategy.OnMap = null;
+        await processor.ProcessLuceneTasks([marker], CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Titles(), Is.EqualTo(new[] { "Old" }));
+            Assert.That(instance.Logged("INDEX_REBUILD_FAILED", rebuildId.ToString()), Is.True);
+        });
+    }
+
+
+    [Test]
+    public async Task ProcessingCanceledAfterContentEventInSameBatch_ChangeIsSearchable()
+    {
+        await RebuildAndProcess(Item("Old"));
+        Assert.That(Titles(), Is.EqualTo(new[] { "Old" }), "the searcher is cached before the change");
+
+        StartRebuild(Item("Cancel"));
+        var rebuildItem = queue[0];
+        queue.Clear();
+
+        using var cancellation = new CancellationTokenSource();
+        strategy.OnMap = item =>
+        {
+            if (item.Name == "Cancel")
+            {
+                cancellation.Cancel();
+            }
+        };
+
+        await Assert.ThatAsync(
+            () => processor.ProcessLuceneTasks([LuceneTestInstance.Update(Item("N")), rebuildItem], cancellation.Token),
+            Throws.InstanceOf<OperationCanceledException>());
+
+        Assert.That(Titles(), Is.EqualTo(new[] { "N", "Old" }));
+    }
+
+
+    [Test]
+    public async Task ProcessorDecorator_EmptyRebuild_IsPublished()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        StartRebuild();
+        var decorator = new RecordingProcessor(processor);
+        await instance.ProcessQueueWith(decorator);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(decorator.Received, Is.Empty, "the custom processor gets no end markers");
+            Assert.That(Titles(), Is.Empty);
+        });
+    }
+
+
+    [Test]
+    public async Task ProcessorDecorator_ReceivesNoEndMarkers_AndRebuildIsPublished()
+    {
+        await RebuildAndProcess(Item("Old"));
+
+        StartRebuild(Item("New"));
+        var items = queue.ToList();
+        queue.Clear();
+
+        var decorator = new RecordingProcessor(processor);
+        await LuceneQueueWorker.ReplayAndProcess(items, decorator, instance.WebFarmService, _ => false, () => instance.DefaultProcessor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(decorator.Received, Has.Count.EqualTo(1));
+            Assert.That(decorator.Received.All(x => x.ItemToIndex is not null), Is.True, "no end-of-rebuild markers");
+            Assert.That(Titles(), Is.EqualTo(new[] { "New" }), "published as in 16.0.1, by any run with a rebuild item");
+        });
+    }
+
 
     private Guid StartRebuild(params IIndexEventItemModel[] items) => instance.StartRebuild(items);
 

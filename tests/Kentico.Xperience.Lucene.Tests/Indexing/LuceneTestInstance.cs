@@ -52,8 +52,8 @@ internal sealed class LuceneTestInstance : IDisposable
         Strategy = new TestStrategy();
         Storage = new FaultInjectingStorageStrategy(new GenerationStorageStrategy(Log, environment));
 
-        var serviceProvider = Substitute.For<IServiceProvider>();
-        serviceProvider.GetService(typeof(TestStrategy)).Returns(Strategy);
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(TestStrategy)).Returns(Strategy);
 
         Index = new LuceneIndex(
             new LuceneIndexModel
@@ -82,7 +82,7 @@ internal sealed class LuceneTestInstance : IDisposable
             .Do(call => SentTasks.Add(call.Arg<WebFarmTaskBase>()));
 
         SearcherProvider = new LuceneIndexSearcherProvider();
-        var invalidator = new LuceneSearchCacheInvalidator(SearcherProvider, WebFarmService);
+        var cacheInvalidator = new LuceneSearchCacheInvalidator(SearcherProvider, WebFarmService);
         IndexService = new DefaultLuceneIndexService(environment);
 
         Client = new DefaultLuceneClient(
@@ -90,20 +90,34 @@ internal sealed class LuceneTestInstance : IDisposable
             IndexService,
             Substitute.For<ILuceneSearchService>(),
             Substitute.For<IContentQueryExecutor>(),
-            serviceProvider,
+            services,
             Substitute.For<IInfoProvider<ContentLanguageInfo>>(),
             Substitute.For<IProgressiveCache>(),
             Log,
             IndexManager,
             WebFarmService,
-            invalidator,
+            cacheInvalidator,
             Options.Create(new LuceneSearchOptions()))
         {
             EnqueueItem = Queue.Add
         };
 
-        Processor = new DefaultLuceneTaskProcessor(Client, Log, Substitute.For<IWebPageUrlRetriever>(), serviceProvider, IndexManager, invalidator);
+        serviceProvider = services;
+        invalidator = cacheInvalidator;
+        DefaultProcessor = CreateProcessor(Client);
+        Processor = DefaultProcessor;
     }
+
+
+    private readonly IServiceProvider serviceProvider;
+    private readonly LuceneSearchCacheInvalidator invalidator;
+
+
+    /// <summary>
+    /// Creates a task processor of this instance that writes through <paramref name="client"/>.
+    /// </summary>
+    public DefaultLuceneTaskProcessor CreateProcessor(ILuceneClient client) =>
+        new(client, Log, Substitute.For<IWebPageUrlRetriever>(), serviceProvider, IndexManager, invalidator);
 
 
     public string Name { get; }
@@ -117,7 +131,10 @@ internal sealed class LuceneTestInstance : IDisposable
     public LuceneIndexSearcherProvider SearcherProvider { get; }
     public DefaultLuceneIndexService IndexService { get; }
     public DefaultLuceneClient Client { get; }
-    public DefaultLuceneTaskProcessor Processor { get; }
+    public DefaultLuceneTaskProcessor Processor { get; set; }
+
+    /// <summary>The default task processor of this instance, as registered next to a custom one.</summary>
+    public DefaultLuceneTaskProcessor DefaultProcessor { get; }
 
     /// <summary>The in-memory indexing queue of this instance.</summary>
     public List<LuceneQueueItem> Queue { get; } = [];
@@ -145,12 +162,19 @@ internal sealed class LuceneTestInstance : IDisposable
     /// Runs the queue worker once over all queued items, or the first <paramref name="count"/>: replays them to the
     /// other servers where the storage needs it, then processes them here.
     /// </summary>
-    public async Task ProcessQueue(int? count = null)
+    public Task ProcessQueue(int? count = null) => ProcessQueueWith(Processor, count);
+
+
+    /// <summary>
+    /// Runs the queue worker once, as <see cref="ProcessQueue"/>, with <paramref name="processor"/> registered as the
+    /// task processor.
+    /// </summary>
+    public async Task ProcessQueueWith(ILuceneTaskProcessor processor, int? count = null)
     {
         var items = Queue.Take(count ?? Queue.Count).ToList();
         Queue.RemoveRange(0, items.Count);
 
-        await LuceneQueueWorker.ReplayAndProcess(items, Processor, WebFarmService, _ => LuceneQueueWorker.IsSharedStoragePath(IndexRoot));
+        await LuceneQueueWorker.ReplayAndProcess(items, processor, WebFarmService, _ => LuceneQueueWorker.IsSharedStoragePath(IndexRoot), () => DefaultProcessor);
     }
 
 
@@ -186,7 +210,7 @@ internal sealed class LuceneTestInstance : IDisposable
                 }.ExecuteTask();
                 break;
             case ProcessLuceneTasksWebFarmTask process:
-                new ProcessLuceneTasksWebFarmTask(Log, Processor)
+                new ProcessLuceneTasksWebFarmTask(Log, Processor, () => DefaultProcessor)
                 {
                     CreatorName = process.CreatorName,
                     LuceneWebPageQueueItems = process.LuceneWebPageQueueItems,
@@ -285,6 +309,12 @@ internal sealed class TestStrategy : ILuceneIndexingStrategy
 
     public HashSet<string> NullNames { get; } = [];
 
+    /// <summary>
+    /// Runs before each item is mapped by the task processor, for example to start a rebuild or cancel processing
+    /// while a batch is being mapped.
+    /// </summary>
+    public Action<IIndexEventItemModel>? OnMap { get; set; }
+
 
     public Document? Map(IIndexEventItemModel item)
     {
@@ -308,8 +338,13 @@ internal sealed class TestStrategy : ILuceneIndexingStrategy
     }
 
 
-    public Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken) =>
-        Task.FromResult(Map(item));
+    public Task<Document?> MapToLuceneDocumentOrNull(IIndexEventItemModel item, LuceneDocumentMappingContext context, CancellationToken cancellationToken)
+    {
+        OnMap?.Invoke(item);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult(Map(item));
+    }
 
 
     public FacetsConfig? FacetsConfigFactory() => UseFacets ? new FacetsConfig() : null;
@@ -325,13 +360,26 @@ internal sealed class TestStrategy : ILuceneIndexingStrategy
 
 
 /// <summary>
-/// Passes every call to the real storage strategy, and can make publishing fail.
+/// Passes every call to the real storage strategy, and can make publishing or writes fail.
 /// </summary>
 internal sealed class FaultInjectingStorageStrategy(ILuceneIndexStorageStrategy inner) : ILuceneIndexStorageStrategy
 {
     public bool FailPublish { get; set; }
 
-    public IEnumerable<IndexStorageModel> GetExistingIndices(string indexStoragePath) => inner.GetExistingIndices(indexStoragePath);
+    /// <summary>
+    /// Generations that can't be written: their paths are moved below the rebuild id file, a file, so opening a
+    /// writer fails. For local storage, after a rebuild started.
+    /// </summary>
+    public Func<IndexStorageModel, bool>? BreakWrites { get; set; }
+
+    public IEnumerable<IndexStorageModel> GetExistingIndices(string indexStoragePath) =>
+        inner.GetExistingIndices(indexStoragePath).Select(model => BreakWrites?.Invoke(model) == true
+            ? model with
+            {
+                Path = $"{indexStoragePath}/{LuceneRebuildIdFile.FILE_NAME}/broken",
+                TaxonomyPath = $"{indexStoragePath}/{LuceneRebuildIdFile.FILE_NAME}/broken_taxonomy",
+            }
+            : model);
 
     public string FormatPath(string indexRoot, int generation, bool isPublished) => inner.FormatPath(indexRoot, generation, isPublished);
 
@@ -380,4 +428,59 @@ internal sealed class RecordingEventLog : IEventLogService
             events.Add(eventLogData);
         }
     }
+}
+
+
+/// <summary>
+/// A client that passes every call to another client, as a decorator registered in place of the default client does.
+/// </summary>
+internal sealed class ForwardingClient(ILuceneClient inner) : ILuceneClient
+{
+    public Task<int> DeleteRecords(IEnumerable<string> itemGuids, string indexName) => inner.DeleteRecords(itemGuids, indexName);
+
+    public Task<bool> DeleteIndex(LuceneIndex luceneIndex) => inner.DeleteIndex(luceneIndex);
+
+    public Task<ICollection<LuceneIndexStatisticsModel>> GetStatistics(CancellationToken cancellationToken) => inner.GetStatistics(cancellationToken);
+
+    public Task<int> UpsertRecords(IEnumerable<Document> documents, string indexName, CancellationToken cancellationToken) =>
+        inner.UpsertRecords(documents, indexName, cancellationToken);
+
+    public Task Rebuild(string indexName, CancellationToken? cancellationToken) => inner.Rebuild(indexName, cancellationToken);
+}
+
+
+/// <summary>
+/// A task processor that records the items it receives and passes them on to another processor, as a decorator
+/// registered in place of the default processor does.
+/// </summary>
+internal sealed class RecordingProcessor(ILuceneTaskProcessor inner) : ILuceneTaskProcessor
+{
+    public List<LuceneQueueItem> Received { get; } = [];
+
+    public Task<int> ProcessLuceneTasks(IEnumerable<LuceneQueueItem> queueItems, CancellationToken cancellationToken, int maximumBatchSize = 100)
+    {
+        var items = queueItems.ToList();
+        Received.AddRange(items);
+        return inner.ProcessLuceneTasks(items, cancellationToken, maximumBatchSize);
+    }
+}
+
+
+/// <summary>
+/// A task processor that handles the items itself and passes none on to the default processor.
+/// </summary>
+internal sealed class StandaloneProcessor : ILuceneTaskProcessor
+{
+    public Task<int> ProcessLuceneTasks(IEnumerable<LuceneQueueItem> queueItems, CancellationToken cancellationToken, int maximumBatchSize = 100) =>
+        Task.FromResult(0);
+}
+
+
+/// <summary>
+/// A task processor that passes only the first item on to <paramref name="inner"/>.
+/// </summary>
+internal sealed class FirstItemProcessor(ILuceneTaskProcessor inner) : ILuceneTaskProcessor
+{
+    public Task<int> ProcessLuceneTasks(IEnumerable<LuceneQueueItem> queueItems, CancellationToken cancellationToken, int maximumBatchSize = 100) =>
+        inner.ProcessLuceneTasks(queueItems.Take(1), cancellationToken, maximumBatchSize);
 }

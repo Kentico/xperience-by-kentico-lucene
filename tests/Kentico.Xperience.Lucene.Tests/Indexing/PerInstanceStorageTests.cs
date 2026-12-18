@@ -131,7 +131,7 @@ public class PerInstanceStorageTests : StorageFixtureBase
         // Content events from the old server work as before, but the delete is now scoped to the language.
         var guid = Guid.NewGuid();
         b.Execute(LegacyItems(Item("M en", "en", guid), Item("M cs", "cs", guid)));
-        b.Execute(new ProcessLuceneTasksWebFarmTask(b.Log, b.Processor)
+        b.Execute(new ProcessLuceneTasksWebFarmTask(b.Log, b.Processor, () => b.DefaultProcessor)
         {
             CreatorName = "Old server",
             LuceneReusableQueueItems = [new() { ItemToIndex = Item("M cs", "cs", guid), TaskType = LuceneTaskType.DELETE, IndexName = IndexName }],
@@ -139,6 +139,39 @@ public class PerInstanceStorageTests : StorageFixtureBase
         });
 
         Assert.That(b.Titles(), Is.EqualTo(new[] { "L1", "L2", "L3", "M en" }));
+    }
+
+
+    [Test]
+    public async Task RebuildsStartedOnBothServers_ResetsCrossInTransit_EachPublishesOneWholeRebuild()
+    {
+        await RebuildOnAReplayedToB(Item("Old"));
+
+        var fromA = a.StartRebuild(Item("A1"));
+        var fromB = b.StartRebuild(Item("B1"));
+
+        // Each server receives the other's reset after starting its own rebuild: the last reset to arrive wins.
+        a.DeliverTo(b);
+        b.DeliverTo(a);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(LuceneRebuildIdFile.Read(a.IndexRoot), Is.EqualTo(fromB));
+            Assert.That(LuceneRebuildIdFile.Read(b.IndexRoot), Is.EqualTo(fromA));
+        });
+
+        await a.ProcessQueue();
+        await b.ProcessQueue();
+        a.DeliverTo(b);
+        b.DeliverTo(a);
+
+        // Both rebuilds index the same content on a real site, so either one is correct. Neither server publishes a
+        // mix of the two.
+        Assert.Multiple(() =>
+        {
+            Assert.That(a.Titles(), Is.EqualTo(new[] { "B1" }));
+            Assert.That(b.Titles(), Is.EqualTo(new[] { "A1" }));
+        });
     }
 
 
@@ -154,7 +187,7 @@ public class PerInstanceStorageTests : StorageFixtureBase
     /// A replay task as a 16.0.1 server sends it: rebuild items without ids, no end-marker list.
     /// </summary>
     private ProcessLuceneTasksWebFarmTask LegacyItems(params IndexEventReusableItemModel[] items) =>
-        new(b.Log, b.Processor)
+        new(b.Log, b.Processor, () => b.DefaultProcessor)
         {
             CreatorName = "Old server",
             LuceneReusableQueueItems = [.. items.Select(item => new LuceneQueueItemDto<IndexEventReusableItemModel>

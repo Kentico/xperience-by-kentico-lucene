@@ -82,14 +82,14 @@ internal class LuceneQueueWorker : ThreadQueueWorker<LuceneQueueItem, LuceneQueu
             return 0;
         }
 
-        return ReplayAndProcess(itemList, luceneTaskProcessor, webFarmService, IsSharedStorage).GetAwaiter().GetResult();
+        return ReplayAndProcess(itemList, luceneTaskProcessor, webFarmService, IsSharedStorage, ResolveDefaultProcessor).GetAwaiter().GetResult();
     }
 
 
     /// <summary>
     /// Replays the items to the other web farm servers where needed, then processes them on this server.
     /// </summary>
-    internal static Task<int> ReplayAndProcess(IReadOnlyCollection<LuceneQueueItem> itemList, ILuceneTaskProcessor processor, IWebFarmService webFarmService, Func<string, bool> isSharedStorage)
+    internal static Task<int> ReplayAndProcess(IReadOnlyCollection<LuceneQueueItem> itemList, ILuceneTaskProcessor processor, IWebFarmService webFarmService, Func<string, bool> isSharedStorage, Func<DefaultLuceneTaskProcessor?> defaultProcessor)
     {
         var task = CreateReplayTask(itemList, isSharedStorage);
         if (task is not null)
@@ -98,7 +98,64 @@ internal class LuceneQueueWorker : ThreadQueueWorker<LuceneQueueItem, LuceneQueu
             webFarmService.CreateTask(task);
         }
 
-        return processor.ProcessLuceneTasks(itemList, CancellationToken.None);
+        return Process(itemList, processor, defaultProcessor);
+    }
+
+
+    /// <summary>
+    /// Processes the items with <paramref name="processor"/>. A processor other than the default one gets them
+    /// through <see cref="ForProcessor"/>; the end-of-rebuild markers, which it does not get, then go to the default
+    /// processor, which publishes each complete rebuild.
+    /// </summary>
+    internal static async Task<int> Process(IReadOnlyCollection<LuceneQueueItem> items, ILuceneTaskProcessor processor, Func<DefaultLuceneTaskProcessor?> defaultProcessor)
+    {
+        if (processor is DefaultLuceneTaskProcessor)
+        {
+            return await processor.ProcessLuceneTasks(items, CancellationToken.None);
+        }
+
+        int count;
+        try
+        {
+            count = await processor.ProcessLuceneTasks(ForProcessor(items, processor), CancellationToken.None);
+        }
+        catch when (defaultProcessor() is { } stopper)
+        {
+            // The custom processor may have failed before passing the items on: their rebuilds must not be
+            // published without them.
+            stopper.StopRebuildsOf(items, null);
+            throw;
+        }
+
+        var rebuildEnds = items.Where(x => x.IsRebuildEnd).ToList();
+        if (rebuildEnds.Count > 0 && defaultProcessor() is { } fallback)
+        {
+            count += await fallback.ProcessLuceneTasks(rebuildEnds, CancellationToken.None);
+        }
+
+        return count;
+    }
+
+
+    /// <summary>
+    /// The default task processor, registered even when a custom <see cref="ILuceneTaskProcessor"/> replaces it.
+    /// </summary>
+    internal static DefaultLuceneTaskProcessor? ResolveDefaultProcessor() => Service.Resolve<DefaultLuceneTaskProcessor>();
+
+
+    /// <summary>
+    /// Returns the items as <paramref name="processor"/> expects them. A processor other than the default one gets
+    /// no end-of-rebuild markers (their item is <see langword="null"/>). The rebuild ids stay on the items: they are
+    /// internal, so the default processor the items are passed on to still skips the items of a replaced rebuild.
+    /// </summary>
+    internal static IReadOnlyCollection<LuceneQueueItem> ForProcessor(IReadOnlyCollection<LuceneQueueItem> items, ILuceneTaskProcessor processor)
+    {
+        if (processor is DefaultLuceneTaskProcessor)
+        {
+            return items;
+        }
+
+        return [.. items.Where(item => !item.IsRebuildEnd)];
     }
 
 

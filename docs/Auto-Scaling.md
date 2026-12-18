@@ -4,7 +4,7 @@ This integration supports Xperience's [Auto-scaling support](https://docs.kentic
 
 ## Local File System Storage
 
-When indexes are stored on the **local file system** of separate servers, each server keeps its own copy of the index. The integration uses Xperience web farm tasks to replicate index operations (rebuild, delete, content updates) to all servers, and each server writes its own copy.
+When indexes are stored on the **local file system** of separate servers, each server keeps its own copy of the index. The integration uses Xperience web farm tasks to replicate index operations (rebuild, delete, content updates) to all servers, and each server writes its own copy. When servers start rebuilds at about the same time, every server keeps the one that started last.
 
 A **horizontally scaled Azure App Service** is different: its instances share one file system, so they all use the same index folder. Before you scale out, map the index folder to external storage (recommended), or to a file system provider registered as shared (see below). Without either, every instance writes the same index folder and also replays the other instances' operations. See [Index Storage](Index-Storage.md#scaled-out-azure-app-service).
 
@@ -22,6 +22,6 @@ Other instances still need to know that the index changed. Each instance caches 
 
 ### Rebuilds
 
-A rebuild writes a new index generation into its own folder and publishes it by renaming the folder. The previously published generation keeps serving searches until then. Each rebuild has an id, stored in the index folder; when a newer rebuild starts on any instance, an older one still in progress stops and isn't published. On blob storage there is no atomic folder rename: the provider copies each file to the new location and then deletes the original. Searches on an instance that has not yet received the invalidation task keep using their already open files from the previous generation until the task arrives.
+A rebuild writes a new index generation into its own folder and publishes it by renaming the folder. The previously published generation keeps serving searches until then. Each rebuild has an id, stored in the index folder; when another rebuild starts on any instance, the one still in progress stops and isn't published. When two instances start rebuilds at the same moment, the last one to reach each instance wins there; both index the same content. On blob storage there is no atomic folder rename: the provider copies each file to the new location and then deletes the original. Searches on an instance that has not yet received the invalidation task keep using their already open files from the previous generation until the task arrives.
 
 For instructions on configuring external storage, see [Index Storage](Index-Storage.md).

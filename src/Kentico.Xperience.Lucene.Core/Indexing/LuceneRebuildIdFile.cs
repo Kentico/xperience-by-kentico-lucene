@@ -7,7 +7,7 @@ using CmsPath = CMS.IO.Path;
 namespace Kentico.Xperience.Lucene.Core.Indexing;
 
 /// <summary>
-/// Reads and writes the file that holds the id of the newest rebuild of an index.
+/// Reads and writes the file that holds the id of the current rebuild of an index.
 /// </summary>
 /// <remarks>
 /// The file sits in the index's storage folder next to the generation folders. It is a file, so
@@ -20,6 +20,12 @@ internal static class LuceneRebuildIdFile
 {
     internal const string FILE_NAME = "rebuild-id.txt";
 
+
+    /// <summary>
+    /// Creates the id of a new rebuild. Ids are only compared for equality: the last rebuild to write its id is the
+    /// current one.
+    /// </summary>
+    internal static Guid NewId() => Guid.NewGuid();
 
     internal static string GetPath(string indexStoragePathRoot) =>
         CmsPath.Combine(indexStoragePathRoot, FILE_NAME).Replace('\\', '/');
@@ -40,7 +46,7 @@ internal static class LuceneRebuildIdFile
 
 
     /// <summary>
-    /// Reads the id of the newest rebuild, or <see langword="null"/> when there is no file or it holds no id.
+    /// Reads the id of the current rebuild, or <see langword="null"/> when there is no file or it holds no id.
     /// </summary>
     internal static Guid? Read(string indexStoragePathRoot)
     {
@@ -78,7 +84,7 @@ internal static class LuceneRebuildIdFile
             if (IsRebuildInterrupted(index.StorageContext))
             {
                 eventLogService.LogWarning("Kentico.Xperience.Lucene", "INDEX_REBUILD_INTERRUPTED",
-                    $"The last rebuild of index [{index.IndexName}] was not published: the application probably restarted while it ran, the publish failed, or every item failed. Search serves the previously published index. Rebuild the index again.");
+                    $"The last rebuild of index [{index.IndexName}] is not published yet. Search serves the previously published index. The rebuild may still be running on another instance or waiting for queued items; if not, the application restarted while it ran, its publish failed, or it was stopped. Check the Event log for its progress before you rebuild the index again.");
             }
         }
     }

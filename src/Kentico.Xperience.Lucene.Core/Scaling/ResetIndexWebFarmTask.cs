@@ -50,6 +50,14 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
 
         var luceneIndex = luceneIndexManager.GetRequiredIndex(IndexName!);
 
+        IndexWriteGate.Run(luceneIndex, () => Reset(luceneIndex));
+    }
+
+
+    private void Reset(LuceneIndex luceneIndex)
+    {
+        string root = luceneIndex.StorageContext.IndexStoragePathRoot;
+
         // Drop this server's cached searcher before the reset and wait for in-flight searches to release it -
         // the reset moves older generations to the trash, which fails while a cached reader holds handles
         // inside a folder. Invalidated locally only: every server runs this task itself.
@@ -59,11 +67,22 @@ internal class ResetIndexWebFarmTask : WebFarmTaskBase
                 $"A search over index '{luceneIndex.IndexName}' was still in flight on server {SystemContext.ServerName} when the reset started; its folders may still be locked.");
         }
 
-        luceneIndexService.ResetIndex(luceneIndex);
+        // The id first: a rebuild that checks it from now on stops, before the reset replaces its generation. The last
+        // reset to arrive wins: every rebuild indexes the same content. A reset from a server that sends no id gets a
+        // new id here, so earlier rebuilds and their abandonment don't apply.
+        var id = RebuildId ?? LuceneRebuildIdFile.NewId();
+        LuceneRebuildIdFile.Write(root, id);
+        LuceneRebuildAbandonment.Clear(root);
 
-        if (RebuildId is { } rebuildId)
+        try
         {
-            LuceneRebuildIdFile.Write(luceneIndex.StorageContext.IndexStoragePathRoot, rebuildId);
+            luceneIndexService.ResetIndex(luceneIndex);
+        }
+        catch
+        {
+            // Its replayed items would go to the generation of the previous, unfinished rebuild.
+            LuceneRebuildAbandonment.AbandonAfterFailedReset(root, id);
+            throw;
         }
     }
 }
