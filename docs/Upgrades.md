@@ -6,7 +6,7 @@ No code changes are needed. Public APIs don't change.
 
 Fixed:
 
-- Once an index has been published, search no longer returns empty results during a rebuild or after a failed one. A rebuild keeps the published index until the new one is complete. A rebuild where only some items fail is still published, without those items ([#173](https://github.com/Kentico/xperience-by-kentico-lucene/issues/173), [#246](https://github.com/Kentico/xperience-by-kentico-lucene/issues/246)).
+- Once an index has been published, search no longer returns empty results during a rebuild or after a failed one. A rebuild keeps the published index until the new one is complete. A rebuild where the indexing strategy fails for only some items is still published, without those items; see "Changed behavior" for when a rebuild is not published ([#173](https://github.com/Kentico/xperience-by-kentico-lucene/issues/173), [#246](https://github.com/Kentico/xperience-by-kentico-lucene/issues/246)).
 - A rebuild that queues no items now publishes an empty index. A rebuild split over several queue runs is published once, at its end ([#242](https://github.com/Kentico/xperience-by-kentico-lucene/issues/242)).
 - When a rebuild starts while an older one is still queued, the older one stops and isn't published. This applies on one server and on servers that share index storage ([#246](https://github.com/Kentico/xperience-by-kentico-lucene/issues/246)).
 - `ILuceneClient.UpsertRecords` and `DeleteRecords` changes are visible in search at once on the server that made the call, and on other servers that share index storage ([#242](https://github.com/Kentico/xperience-by-kentico-lucene/issues/242)).
