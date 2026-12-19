@@ -15,7 +15,7 @@ Override `DefaultLuceneIndexingStrategy.MapToLuceneDocumentOrNull` to map each i
 
 The method receives an `IIndexEventItemModel`, which is either an `IndexEventWebPageItemModel` (web page item) or an `IndexEventReusableItemModel` (reusable content item). The items it receives come from the index configuration in the administration: languages, channels, included paths and their content types, and reusable content types.
 
-The returned document is the indexed representation of the item. Add the fields you want to index or retrieve later in search results. Return `null` to not add or update the item.
+The returned document is the indexed representation of the item. Add the fields you want to index or retrieve later in search results. Return `null` to keep the item out of the index. If that language variant of the item is already in the index, returning `null` removes it; other language variants stay.
 
 In this example, the index includes `ArticlePage` web pages:
 
