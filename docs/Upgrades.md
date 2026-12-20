@@ -35,6 +35,7 @@ Known limits:
 - A rebuild still removes documents added only through `ILuceneClient.UpsertRecords`.
 - Until the first rebuild of an index is published, search returns no results, and content changes are written only to the unpublished generation.
 - On Azure Blob Storage and Amazon S3, publishing copies the files of the new generation one by one. A search that opens the index during the copy can fail or see part of it.
+- When the last language variant of a reusable content item is deleted, a page that linked to it keeps its document in that language until the page is published again or the index is rebuilt. By then the item's links are gone, so `FindItemsToReindex` finds no linking pages. Before, deleting an earlier variant of the item removed the page's documents in every language, which hid this ([#158](https://github.com/Kentico/xperience-by-kentico-lucene/issues/158)).
 
 ## 16.0.0 -> 16.0.1
 
