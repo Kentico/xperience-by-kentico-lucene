@@ -432,6 +432,14 @@
           "Lucene.Net": "4.8.0-beta00018"
         }
       },
+      "Lucene.Net.Sandbox": {
+        "type": "Transitive",
+        "resolved": "4.8.0-beta00018",
+        "contentHash": "9FbtTGC+Ex/sBLQ/prDQdrUFXki0hUhC2Fg4zx0j/bbNa6jC22+Qt8rlQacpnqUSjBj2BQgHwAJekgW+h1f06g==",
+        "dependencies": {
+          "Lucene.Net": "4.8.0-beta00018"
+        }
+      },
       "Magick.NET.Core": {
         "type": "Transitive",
         "resolved": "14.14.0",
@@ -760,7 +768,8 @@
           "Kentico.Xperience.Core": "[31.6.0, )",
           "Lucene.Net": "[4.8.0-beta00018, )",
           "Lucene.Net.Analysis.Common": "[4.8.0-beta00018, )",
-          "Lucene.Net.Facet": "[4.8.0-beta00018, )"
+          "Lucene.Net.Facet": "[4.8.0-beta00018, )",
+          "Lucene.Net.QueryParser": "[4.8.0-beta00018, )"
         }
       },
       "AngleSharp": {
@@ -837,6 +846,17 @@
         "dependencies": {
           "Lucene.Net.Join": "4.8.0-beta00018",
           "Lucene.Net.Queries": "4.8.0-beta00018"
+        }
+      },
+      "Lucene.Net.QueryParser": {
+        "type": "CentralTransitive",
+        "requested": "[4.8.0-beta00018, )",
+        "resolved": "4.8.0-beta00018",
+        "contentHash": "je2HxLM0kSAol01yQGWj5DzHnNe26MrMfaC+qO1QvRfWVjwFJhbE7OWguNae6mZYNTufWWVrZTa+HPDixG9heg==",
+        "dependencies": {
+          "Lucene.Net.Analysis.Common": "4.8.0-beta00018",
+          "Lucene.Net.Queries": "4.8.0-beta00018",
+          "Lucene.Net.Sandbox": "4.8.0-beta00018"
         }
       },
       "Magick.NET-Q8-AnyCPU": {

@@ -89,15 +89,17 @@ internal sealed class LuceneTestInstance : IDisposable
             Substitute.For<ICacheAccessor>(),
             IndexService,
             Substitute.For<ILuceneSearchService>(),
-            Substitute.For<IContentQueryExecutor>(),
             services,
-            Substitute.For<IInfoProvider<ContentLanguageInfo>>(),
-            Substitute.For<IProgressiveCache>(),
             Log,
             IndexManager,
             WebFarmService,
             cacheInvalidator,
-            Options.Create(new LuceneSearchOptions()))
+            new LuceneIndexedItemEnumerator(
+                Substitute.For<IContentQueryExecutor>(),
+                Substitute.For<IInfoProvider<ContentLanguageInfo>>(),
+                Substitute.For<IProgressiveCache>(),
+                Options.Create(new LuceneSearchOptions())),
+            new LuceneRebuildTracker())
         {
             EnqueueItem = Queue.Add
         };
