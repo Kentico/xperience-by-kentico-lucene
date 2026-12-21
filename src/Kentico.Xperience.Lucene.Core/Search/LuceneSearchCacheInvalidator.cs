@@ -57,7 +57,7 @@ internal sealed class LuceneSearchCacheInvalidator
 
     private void Broadcast(LuceneIndex index)
     {
-        if (StorageHelper.IsExternalStorage(index.StorageContext.IndexStoragePathRoot))
+        if (StorageHelper.IsSharedStorage(index.StorageContext.IndexStoragePathRoot))
         {
             webFarmService.CreateTask(new InvalidateSearchIndexWebFarmTask
             {

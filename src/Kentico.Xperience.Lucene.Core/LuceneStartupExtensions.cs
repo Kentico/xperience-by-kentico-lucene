@@ -1,4 +1,4 @@
-﻿using Kentico.Xperience.Lucene.Core;
+using Kentico.Xperience.Lucene.Core;
 using Kentico.Xperience.Lucene.Core.Indexing;
 using Kentico.Xperience.Lucene.Core.Search;
 
@@ -73,7 +73,8 @@ public static class LuceneStartupExtensions
             .AddSingleton<ILuceneIndexInspector, DefaultLuceneIndexInspector>()
             .AddSingleton<ILuceneClient, DefaultLuceneClient>()
             .AddSingleton<ILuceneTaskLogger, DefaultLuceneTaskLogger>()
-            .AddSingleton<ILuceneTaskProcessor, DefaultLuceneTaskProcessor>()
+            .AddSingleton<DefaultLuceneTaskProcessor>()
+            .AddSingleton<ILuceneTaskProcessor>(provider => provider.GetRequiredService<DefaultLuceneTaskProcessor>())
             .AddSingleton<ILuceneConfigurationStorageService, DefaultLuceneConfigurationStorageService>()
             .AddSingleton<ILuceneIndexService, DefaultLuceneIndexService>()
             .AddSingleton<LuceneIndexSearcherProvider>()

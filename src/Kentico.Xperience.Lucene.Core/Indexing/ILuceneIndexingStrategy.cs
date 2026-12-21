@@ -40,8 +40,6 @@ public interface ILuceneIndexingStrategy
     /// <param name="cancellationToken">The cancellation token for the task.</param>
     /// <returns>Items that should be passed to <see cref="MapToLuceneDocumentOrNull"/> for indexing. Items the index's configuration does not include are skipped.</returns>
     public Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken);
-    /// <returns>Items that should be passed to <see cref="MapToLuceneDocumentOrNull"/> for indexing</returns>
-    public Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem);
 
 
     /// <summary>

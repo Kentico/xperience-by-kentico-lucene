@@ -19,9 +19,14 @@ internal class InvalidateSearchIndexWebFarmTask : WebFarmTaskBase
     public string? CreatorName { get; set; }
 
     public InvalidateSearchIndexWebFarmTask()
+        : this(Service.Resolve<IEventLogService>(), Service.Resolve<LuceneIndexSearcherProvider>())
     {
-        eventLog = Service.Resolve<IEventLogService>();
-        searcherProvider = Service.Resolve<LuceneIndexSearcherProvider>();
+    }
+
+    internal InvalidateSearchIndexWebFarmTask(IEventLogService eventLog, LuceneIndexSearcherProvider searcherProvider)
+    {
+        this.eventLog = eventLog;
+        this.searcherProvider = searcherProvider;
     }
 
     public override void ExecuteTask()

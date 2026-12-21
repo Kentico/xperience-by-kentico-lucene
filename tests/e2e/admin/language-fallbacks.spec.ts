@@ -56,31 +56,44 @@ async function setLanguageFallbacks(
   expect(await usesLanguageFallbacks(page)).toBe(useLanguageFallbacks);
 }
 
-async function rebuildIndex(page: Page): Promise<void> {
+async function countResultLinks(
+  page: Page,
+  query: string,
+  title: string,
+): Promise<number> {
+  await page.goto(`${searchPath}?query=${encodeURIComponent(query)}`);
+  return page
+    .locator(".search-result")
+    .getByRole("link", { name: title, exact: true })
+    .count();
+}
+
+async function rebuildIndex(
+  page: Page,
+  expectEnglishOnlyContent: boolean,
+): Promise<void> {
   const response = await page.request.post(
     `/api/lucene/indexes/${indexName}/rebuild`,
     { headers: { "X-Lucene-Rebuild-Hook": searchRebuildHook } },
   );
   expect(response.status()).toBe(202);
 
-  // Wait for translated content so an empty or rebuilding index cannot pass the exclusion check.
+  // Search keeps serving the previously published index until the rebuild is published, so wait
+  // until the English-only page matches the new setting and translated content is present.
   await expect
     .poll(
-      async () => {
-        await page.goto(`${searchPath}?query=Bourbon`);
-        return page
-          .locator(".search-result")
-          .getByRole("link", { name: spanishTitle, exact: true })
-          .count();
-      },
+      async () =>
+        (await countResultLinks(page, englishOnlyQuery, englishOnlyTitle)) ===
+          (expectEnglishOnlyContent ? 1 : 0) &&
+        (await countResultLinks(page, "Bourbon", spanishTitle)) === 1,
       {
         timeout: 60_000,
         intervals: [1_000, 2_000, 5_000],
         message:
-          "The Spanish index rebuild did not produce translated content.",
+          "The Spanish index rebuild was not published with the expected content.",
       },
     )
-    .toBe(1);
+    .toBe(true);
   await expect(page.getByRole("search")).toHaveAttribute(
     "data-search-index",
     indexName,
@@ -115,7 +128,7 @@ test("Spanish-only search excludes English content when language fallbacks are d
   try {
     await test.step("English-only content is searchable with fallbacks enabled", async () => {
       await setLanguageFallbacks(page, true);
-      await rebuildIndex(page);
+      await rebuildIndex(page, true);
       await searchForEnglishOnlyPage(page);
       await expect(
         page
@@ -126,7 +139,7 @@ test("Spanish-only search excludes English content when language fallbacks are d
 
     await test.step("Disabling fallbacks excludes English-only content after rebuilding", async () => {
       await setLanguageFallbacks(page, false);
-      await rebuildIndex(page);
+      await rebuildIndex(page, false);
       await searchForEnglishOnlyPage(page);
       await expect(page.locator(".search-count")).toHaveText("0 resultados");
       await expect(page.locator(".search-result")).toHaveCount(0);
@@ -134,6 +147,6 @@ test("Spanish-only search excludes English content when language fallbacks are d
     });
   } finally {
     await setLanguageFallbacks(page, originalUseLanguageFallbacks);
-    await rebuildIndex(page);
+    await rebuildIndex(page, originalUseLanguageFallbacks);
   }
 });

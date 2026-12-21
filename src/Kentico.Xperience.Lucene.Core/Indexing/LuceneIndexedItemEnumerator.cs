@@ -147,7 +147,7 @@ internal class LuceneIndexedItemEnumerator
     }
 
 
-    private Task<IEnumerable<ContentLanguageInfo>> GetAllLanguages() =>
+    internal Task<IEnumerable<ContentLanguageInfo>> GetAllLanguages() =>
         cache.LoadAsync(async cs =>
         {
             var results = await languageProvider.Get()

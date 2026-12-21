@@ -54,7 +54,7 @@ public interface ILuceneClient
     /// </summary>
     /// <param name="indexName">The index to rebuild.</param>
     /// <param name="cancellationToken">The cancellation token for the task.</param>
-    /// <exception cref="InvalidOperationException" />
+    /// <exception cref="InvalidOperationException">The index does not exist, or one of its languages does not exist. A missing language is reported before the index is changed.</exception>
     /// <exception cref="ArgumentNullException" />
     /// <exception cref="OperationCanceledException" />
     /// <exception cref="ObjectDisposedException" />

@@ -39,7 +39,6 @@ public class DefaultLuceneIndexingStrategy : ILuceneIndexingStrategy
 
     /// <inheritdoc />
     public virtual async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem, LuceneReindexContext context, CancellationToken cancellationToken) => await Task.FromResult(new List<IIndexEventItemModel>() { changedItem });
-    public virtual async Task<IEnumerable<IIndexEventItemModel>> FindItemsToReindex(IndexEventReusableItemModel changedItem) => await Task.FromResult(new List<IIndexEventItemModel>() { changedItem });
 
     /// <summary>
     /// Declares the <c>Name</c> text field indexed by <see cref="MapToLuceneDocumentOrNull"/>.

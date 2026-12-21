@@ -62,7 +62,7 @@ public sealed class LuceneIndex
     /// <summary>
     /// Index storage context, employs picked storage strategy
     /// </summary>
-    public IndexStorageContext StorageContext { get; }
+    public IndexStorageContext StorageContext { get; internal set; }
 
 
     internal IEnumerable<LuceneIndexChannelConfiguration> ChannelConfigurations { get; set; }

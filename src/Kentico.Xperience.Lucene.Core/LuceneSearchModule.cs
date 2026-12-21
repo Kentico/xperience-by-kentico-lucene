@@ -26,6 +26,8 @@ internal class LuceneSearchModule : Module
     private IWebFarmService webFarmService = null!;
     private LuceneModuleInstaller installer = null!;
     private LuceneSearchOptions luceneSearchOptions = null!;
+    private ILuceneIndexManager indexManager = null!;
+    private IEventLogService eventLogService = null!;
 
     private const string APP_SETTINGS_KEY_INDEXING_DISABLED = "CMSLuceneSearchDisableIndexing";
 
@@ -60,11 +62,14 @@ internal class LuceneSearchModule : Module
 
         ApplicationEvents.Initialized.Execute += InitializeModule;
         ApplicationEvents.Initialized.Execute += RegisterLuceneWebFarmTasks;
+        ApplicationEvents.Initialized.Execute += WarnAboutInterruptedRebuilds;
 
         luceneTaskLogger = services.GetRequiredService<ILuceneTaskLogger>();
         appSettingsService = services.GetRequiredService<IAppSettingsService>();
         conversionService = services.GetRequiredService<IConversionService>();
         webFarmService = services.GetRequiredService<IWebFarmService>();
+        indexManager = services.GetRequiredService<ILuceneIndexManager>();
+        eventLogService = services.GetRequiredService<IEventLogService>();
 
         luceneSearchOptions = new LuceneSearchOptions
         {
@@ -167,6 +172,23 @@ internal class LuceneSearchModule : Module
 
     private void InitializeModule(object? sender, EventArgs e) =>
        installer.Install();
+
+    /// <summary>
+    /// Logs a warning for each index whose last rebuild did not finish: its rebuild id file sits next to an
+    /// unpublished generation. The rebuild queue is kept in memory, so a restart loses it.
+    /// </summary>
+    private void WarnAboutInterruptedRebuilds(object? sender, EventArgs e)
+    {
+        try
+        {
+            LuceneRebuildIdFile.WarnAboutInterruptedRebuilds(indexManager.GetAllIndices(), eventLogService);
+        }
+        catch (Exception ex)
+        {
+            eventLogService.LogException("Kentico.Xperience.Lucene", "INDEX_REBUILD_INTERRUPTED", ex,
+                "Could not check the indexes for interrupted rebuilds.");
+        }
+    }
 
     private void RegisterLuceneWebFarmTasks(object? sender, EventArgs e)
     {
