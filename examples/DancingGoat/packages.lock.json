@@ -4,9 +4,9 @@
     "net10.0": {
       "AngleSharp": {
         "type": "Direct",
-        "requested": "[1.11.1, )",
-        "resolved": "1.11.1",
-        "contentHash": "BskcFc5NYE33WUoUQyL3xOimeaWRlkV7pSdEfgVal20l9qoS/L1dwDBxug9nGVzWk7FF68HPtHWD6XgjrK1x3w=="
+        "requested": "[1.11.3, )",
+        "resolved": "1.11.3",
+        "contentHash": "VTXXf7DLTrve51pM1oXc6FyzDc+vR5mQdbQnbDV5KWiO/QzwbdwSrCSdm6TajLH4eSvIb9ss86i/tbBEH9aZcw=="
       },
       "Kentico.Xperience.Admin": {
         "type": "Direct",
@@ -1169,6 +1169,7 @@
       "kentico.xperience.lucene": {
         "type": "Project",
         "dependencies": {
+          "AngleSharp": "[1.11.3, )",
           "Kentico.Xperience.Lucene.Admin": "[16.0.2, )",
           "Kentico.Xperience.Lucene.Core": "[16.0.2, )"
         }
@@ -1183,6 +1184,7 @@
       "kentico.xperience.lucene.core": {
         "type": "Project",
         "dependencies": {
+          "AngleSharp": "[1.11.3, )",
           "Kentico.Xperience.Core": "[31.6.0, )",
           "Lucene.Net": "[4.8.0-beta00018, )",
           "Lucene.Net.Analysis.Common": "[4.8.0-beta00018, )",
