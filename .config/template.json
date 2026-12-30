@@ -1,7 +1,7 @@
 {
   "template": "Kentico/repo-template-xperience",
-  "version": "v2.1.1",
-  "commit": "1828d332412d157809f3ada2aa335b3ffd59c754",
+  "version": "v2.1.2",
+  "commit": "6424817106fd43b47ad1829157483b7e6227e80b",
   "setup": {
     "family": "Kentico",
     "name": "Lucene",
@@ -54,9 +54,9 @@
     "integrationValidation": "passed",
     "dependencyPolicy": "Non-Xperience dependencies at least adopted template versions; newer compatible warning/vulnerability fixes subject to cooldown/minimum-release-age. Kentico library 31.6.0 and sample 32.0.1 are the supported baselines; preserve APIs, package graph and test behavior.",
     "templateUpdate": {
-      "from": "v1.2.3",
-      "to": "v2.1.1",
-      "note": "Compare-TemplateFiles.ps1 merged with Lucene adaptations kept; setup-rendered files lack Core/aggregate/module-identity adaptations, so Core and test paths fall back to token rendering. Initialize-Database.ps1 adopted -Drop and saved-connection server selection while keeping the committed-salt guard and connection string builder. setup-local, Contributing-Setup and e2e README adapted for the Azure SQL Database container; CI e2e keeps its storage matrix with the template container-start steps and timeout. examples ImplicitUsings disabled per v1.2.0 with explicit usings added to the search overlay; root library-minimum transitive pins removed for the sample where Xperience 32 needs newer releases."
+      "from": "v2.1.1",
+      "to": "v2.1.2",
+      "note": "Adopted #79: Compare-TemplateFiles.ps1 runner exit code, Test-RepositorySettings.ps1 bypass_actors check, merge queue check timeout 60 minutes, ci.yml e2e timeout comment, update-xperience Aspire container SQL paragraph. Dependency bumps #76-#78 were already present or newer here. Previous update (v1.2.3 to v2.1.1): Compare-TemplateFiles.ps1 merged with Lucene adaptations kept; setup-rendered files lack Core/aggregate/module-identity adaptations, so Core and test paths fall back to token rendering. Initialize-Database.ps1 adopted -Drop and saved-connection server selection while keeping the committed-salt guard and connection string builder. setup-local, Contributing-Setup and e2e README adapted for the Azure SQL Database container; CI e2e keeps its storage matrix with the template container-start steps and timeout. examples ImplicitUsings disabled per v1.2.0 with explicit usings added to the search overlay; root library-minimum transitive pins removed for the sample where Xperience 32 needs newer releases."
     },
     "borrowedScripts": {
       "sourceCommit": "2b4598eaaa9944693c0f23e28fc30d63fcde92d9",
@@ -80,6 +80,7 @@
       "Use coverlet.collector 10.1.0, the newest age-eligible release at adoption; the template's 10.1.1 had not cleared the required cooldown."
     ],
     "validation": [
+      "v2.1.2 update: locked restore, full-solution formatting and Release build passed; 185 NUnit cases passed locally, the 98 Testcontainers storage cases need Docker and run in CI; Test-TemplateRendering.ps1 passed; client and e2e format, lint and typecheck passed.",
       "v2.1.1 update: locked restore, unfiltered full-solution formatting, Release build and all 131 NUnit cases (library minimum 31.6.0) passed.",
       "Client and e2e format, lint and typecheck gates passed.",
       "All 212 Kentico types and 391 members referenced by the 31.6.0-built Core and Admin assemblies resolve in the Xperience 32.0.1 DancingGoat build.",

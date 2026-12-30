@@ -125,7 +125,8 @@ jobs:
     name: E2E Tests (${{ matrix.storage }})
     runs-on: ubuntu-latest
     # A normal run takes about 10 minutes; the container retries can take up to about 28 (Start-Containers.ps1).
-    # Anything stuck fails here instead of after GitHub's 6-hour default
+    # Anything stuck fails here instead of after GitHub's 6-hour default. Keep it below the merge queue's
+    # check_response_timeout_minutes (.github/rulesets/merge-queue.json), or a slow run is dropped from the queue
     timeout-minutes: 45
     strategy:
       fail-fast: false
