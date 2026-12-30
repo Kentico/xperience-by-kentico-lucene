@@ -765,7 +765,7 @@
       },
       "AngleSharp": {
         "type": "CentralTransitive",
-        "requested": "[1.11.1, )",
+        "requested": "[1.11.3, )",
         "resolved": "0.17.1",
         "contentHash": "5MPI4bbixlwxb0W/smOMeIR+QlxMy5/5jD+WnIAw4pBC+7AhLPe5bS3cLgQMJyvd6q0A48sG+uYOt/ep406GLA=="
       },
