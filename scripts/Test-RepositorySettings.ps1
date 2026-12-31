@@ -164,7 +164,8 @@ $unreadable = [System.Collections.Generic.List[object]]::new()
 $alwaysBypass = @(foreach ($id in $rulesetIds) {
     $ruleset = Invoke-GitHubApi "$api/rulesets/$id"
     # A failed lookup is unverified, not a pass
-    if ($null -eq $ruleset) { $unreadable.Add($id); continue }
+    # GitHub omits bypass_actors for a caller who cannot edit the ruleset; an empty array means no bypass
+    if ($null -eq $ruleset -or -not $ruleset.PSObject.Properties['bypass_actors']) { $unreadable.Add($id); continue }
     if ($ruleset.bypass_actors | Where-Object bypass_mode -ne 'pull_request') { $ruleset.name }
 })
 if ($null -eq $rules) {

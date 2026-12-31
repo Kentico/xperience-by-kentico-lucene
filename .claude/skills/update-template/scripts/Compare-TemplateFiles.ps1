@@ -287,7 +287,8 @@ function dotnet { `$global:LASTEXITCODE = 0 }
 Set-Location -LiteralPath '$($dest.Replace("'", "''"))'
 try { & '$($scriptPath.Replace("'", "''"))' @params *> `$null }
 catch { [Console]::Error.WriteLine(`$_); exit 2 }
-exit 0
+# It exits 1 when template tokens or markers remain; that exit ends only the script, not this runner
+exit `$LASTEXITCODE
 "@ | Set-Content -LiteralPath $runner
     pwsh -NoProfile -NonInteractive -File $runner | Out-Null
     $failed = $LASTEXITCODE -ne 0
