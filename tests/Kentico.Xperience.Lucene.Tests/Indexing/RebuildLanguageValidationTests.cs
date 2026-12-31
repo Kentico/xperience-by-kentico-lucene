@@ -138,15 +138,17 @@ public class RebuildLanguageValidationTests : UnitTests
             Substitute.For<ICacheAccessor>(),
             indexService,
             Substitute.For<ILuceneSearchService>(),
-            executor,
             Substitute.For<IServiceProvider>(),
-            Substitute.For<IInfoProvider<ContentLanguageInfo>>(),
-            cache,
             Substitute.For<IEventLogService>(),
             indexManager,
             webFarmService,
             new LuceneSearchCacheInvalidator(new LuceneIndexSearcherProvider(), webFarmService),
-            Options.Create(new LuceneSearchOptions()))
+            new LuceneIndexedItemEnumerator(
+                executor,
+                Substitute.For<IInfoProvider<ContentLanguageInfo>>(),
+                cache,
+                Options.Create(new LuceneSearchOptions())),
+            new LuceneRebuildTracker())
         {
             // The queue worker needs the application's services; these tests check the reset only.
             EnqueueItem = _ => { }

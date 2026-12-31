@@ -25,6 +25,7 @@
           <defaultvalue>true</defaultvalue>
         </properties>
       </field>
+      <field allowempty="true" column="LuceneIndexItemDisplayName" columnprecision="0" columnsize="200" columntype="text" enabled="true" guid="f53e7b14-33e1-457f-b7fb-ecb22dde81ea" visible="true" />
     </form>
   </ClassFormDefinition>
   <ClassGUID>69cfa587-bec6-4d38-8a5d-1b42af7bee97</ClassGUID>

@@ -30,7 +30,13 @@ Lucene indexes are stored using the [CMS.IO](https://docs.kentico.com/x/4YfWCQ) 
 
 ![Index listing](https://raw.githubusercontent.com/Kentico/xperience-by-kentico-lucene/main/images/xperience-administration-search-index-list.jpg)
 
-![Index edit](https://raw.githubusercontent.com/Kentico/xperience-by-kentico-lucene/main/images/xperience-administration-search-index-edit-form.jpg)
+![Create index wizard](https://raw.githubusercontent.com/Kentico/xperience-by-kentico-lucene/main/images/xperience-administration-search-index-create-content.jpg)
+
+![Index overview](https://raw.githubusercontent.com/Kentico/xperience-by-kentico-lucene/main/images/xperience-administration-search-index-overview.jpg)
+
+![Index configuration](https://raw.githubusercontent.com/Kentico/xperience-by-kentico-lucene/main/images/xperience-administration-search-index-configuration.jpg)
+
+![Index search with a filter](https://raw.githubusercontent.com/Kentico/xperience-by-kentico-lucene/main/images/xperience-administration-search-index-search-filtered.jpg)
 
 ## Library Version Matrix
 

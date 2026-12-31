@@ -108,6 +108,17 @@ namespace Kentico.Xperience.Lucene.Core
 
 
         /// <summary>
+        /// Lucene index item display name.
+        /// </summary>
+        [DatabaseField]
+        public virtual string LuceneIndexItemDisplayName
+        {
+            get => ValidationHelper.GetString(GetValue(nameof(LuceneIndexItemDisplayName)), String.Empty);
+            set => SetValue(nameof(LuceneIndexItemDisplayName), value, String.Empty);
+        }
+
+
+        /// <summary>
         /// Deletes the object using appropriate provider.
         /// </summary>
         protected override void DeleteObject()
